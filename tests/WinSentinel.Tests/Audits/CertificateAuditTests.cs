@@ -432,4 +432,170 @@ public class CertificateAuditTests
         Assert.Contains(cert.Thumbprint, finding.Description);
         Assert.DoesNotContain("{cert.Thumbprint}", finding.Description);
     }
+
+    // ─── Unreadable Stores / Skipped Certificates ──────────────
+    // A store that could not be opened must never produce an all-clear
+    // Pass, and certificates that could not be parsed must be reported,
+    // not silently dropped.
+
+    private static CertificateScanDiagnostics MakeDiagnostics(
+        int attempted = 7, int read = 7, int absent = 0, int skipped = 0,
+        params (string Label, string Error)[] errors)
+    {
+        var diagnostics = new CertificateScanDiagnostics
+        {
+            StoresAttempted = attempted,
+            StoresRead = read,
+            StoresAbsent = absent,
+            SkippedCertificates = skipped,
+        };
+        diagnostics.StoreErrors.AddRange(errors);
+        return diagnostics;
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_StoreError_WithholdsPassAndWarns()
+    {
+        var certs = new List<CertificateInfo> { MakeValidCert() };
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+        var diagnostics = MakeDiagnostics(read: 6,
+            errors: ("Trusted Root CAs (Local Machine)", "CryptographicException: Access is denied."));
+
+        _audit.AnalyzeCertificates(certs, result, diagnostics);
+
+        var warning = result.Findings.First(f => f.Title.Contains("could not be checked"));
+        Assert.Equal(Severity.Warning, warning.Severity);
+        Assert.Contains("Trusted Root CAs (Local Machine)", warning.Description);
+        Assert.Contains("Access is denied", warning.Description);
+        Assert.DoesNotContain(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No expired"));
+        Assert.DoesNotContain(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No weak cryptographic"));
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Info && f.Description.Contains("1 unreadable"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_SkippedCerts_WithholdsPassAndWarns()
+    {
+        var certs = new List<CertificateInfo> { MakeValidCert() };
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+        var diagnostics = MakeDiagnostics(skipped: 2);
+
+        _audit.AnalyzeCertificates(certs, result, diagnostics);
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Warning && f.Title.Contains("2 certificate(s) could not be read"));
+        Assert.DoesNotContain(result.Findings, f => f.Severity == Severity.Pass);
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Info && f.Description.Contains("2 skipped unreadable"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_AbsentStoreOnly_StillPasses()
+    {
+        // A store that does not exist has nothing to check; it must not
+        // be treated as an unreadable store.
+        var certs = new List<CertificateInfo> { MakeValidCert() };
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+        var diagnostics = MakeDiagnostics(read: 6, absent: 1);
+
+        _audit.AnalyzeCertificates(certs, result, diagnostics);
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No expired"));
+        Assert.DoesNotContain(result.Findings, f => f.Title.Contains("could not be checked"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_KeyUnreadable_InfoAndNoWeakCryptoPass()
+    {
+        var cert = MakeValidCert();
+        cert.KeySize = null;
+        cert.KeyAlgorithm = "Unknown";
+        cert.KeyUnreadable = true;
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result, MakeDiagnostics());
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Info && f.Title.Contains("Public key could not be read for 1"));
+        // Expiry was still checked, so the expiry Pass stands...
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No expired"));
+        // ...but key strength was not verified, so no weak-crypto Pass.
+        Assert.DoesNotContain(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No weak cryptographic"));
+        // Unknown is never reported as weak.
+        Assert.DoesNotContain(result.Findings, f => f.Title.Contains("Weak RSA key"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_CompleteScan_SummaryReportsStoresRead()
+    {
+        var certs = new List<CertificateInfo> { MakeValidCert() };
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(certs, result, MakeDiagnostics());
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Info && f.Description.Contains("Read 7 of 7 certificate stores"));
+    }
+
+    [Fact]
+    public void ScanStoreDetailed_ExistingStore_NoError()
+    {
+        var outcome = _audit.ScanStoreDetailed(
+            StoreName.My, StoreLocation.CurrentUser, "Personal (Current User)");
+
+        Assert.Null(outcome.Error);
+        Assert.False(outcome.StoreAbsent);
+        Assert.NotNull(outcome.Certificates);
+    }
+
+    [Fact]
+    public async Task RunAuditAsync_SingleReadableStore_NoUncheckedWarning()
+    {
+        var audit = new CertificateAudit
+        {
+            StoresToScan = new List<(StoreName, StoreLocation, string)>
+            {
+                (StoreName.My, StoreLocation.CurrentUser, "Personal (Current User)"),
+            },
+        };
+
+        var result = await audit.RunAuditAsync();
+
+        Assert.True(result.Success);
+        Assert.DoesNotContain(result.Findings, f => f.Title.Contains("could not be checked"));
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Info && f.Description.Contains("Read 1 of 1 certificate stores"));
+    }
+
+    // ─── IsStoreNotFound ───────────────────────────────────────
+
+    private sealed class CryptoExceptionWithHResult : System.Security.Cryptography.CryptographicException
+    {
+        public CryptoExceptionWithHResult(int hresult) => HResult = hresult;
+    }
+
+    [Fact]
+    public void IsStoreNotFound_CryptENotFound_True()
+    {
+        Assert.True(CertificateAudit.IsStoreNotFound(
+            new CryptoExceptionWithHResult(unchecked((int)0x80092004))));
+    }
+
+    [Fact]
+    public void IsStoreNotFound_AccessDenied_False()
+    {
+        Assert.False(CertificateAudit.IsStoreNotFound(
+            new CryptoExceptionWithHResult(unchecked((int)0x80070005))));
+    }
+
+    [Fact]
+    public void IsStoreNotFound_NonCryptoException_False()
+    {
+        Assert.False(CertificateAudit.IsStoreNotFound(new InvalidOperationException("nope")));
+    }
 }

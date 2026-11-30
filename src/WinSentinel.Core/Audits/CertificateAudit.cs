@@ -70,16 +70,34 @@ public class CertificateAudit : IAuditModule
         try
         {
             var allCerts = new List<CertificateInfo>();
+            var diagnostics = new CertificateScanDiagnostics
+            {
+                StoresAttempted = StoresToScan.Count,
+            };
 
             foreach (var (storeName, location, label) in StoresToScan)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var certs = ScanStore(storeName, location, label);
-                allCerts.AddRange(certs);
+                var outcome = ScanStoreDetailed(storeName, location, label);
+                allCerts.AddRange(outcome.Certificates);
+                diagnostics.SkippedCertificates += outcome.SkippedCertificates;
+
+                if (outcome.Error is not null)
+                {
+                    diagnostics.StoreErrors.Add((label, outcome.Error));
+                }
+                else if (outcome.StoreAbsent)
+                {
+                    diagnostics.StoresAbsent++;
+                }
+                else
+                {
+                    diagnostics.StoresRead++;
+                }
             }
 
-            AnalyzeCertificates(allCerts, result);
+            AnalyzeCertificates(allCerts, result, diagnostics);
         }
         catch (OperationCanceledException)
         {
@@ -97,10 +115,26 @@ public class CertificateAudit : IAuditModule
 
     /// <summary>
     /// Scans a single certificate store and extracts certificate metadata.
+    /// Kept for API compatibility: returns an empty list when the store
+    /// cannot be opened. Callers that need to distinguish "store empty"
+    /// from "store unreadable" should use <see cref="RunAuditAsync"/>,
+    /// which surfaces unreadable stores as findings.
     /// </summary>
     public List<CertificateInfo> ScanStore(StoreName storeName, StoreLocation location, string label)
     {
-        var certs = new List<CertificateInfo>();
+        return ScanStoreDetailed(storeName, location, label).Certificates;
+    }
+
+    /// <summary>
+    /// Scans a single certificate store, reporting read failures instead of
+    /// swallowing them. A store that does not exist is reported as absent
+    /// (nothing to check); a store that exists but cannot be opened is an
+    /// error. Certificates that cannot be parsed are counted, not silently
+    /// dropped, so the analysis can qualify its all-clear findings.
+    /// </summary>
+    internal StoreScanOutcome ScanStoreDetailed(StoreName storeName, StoreLocation location, string label)
+    {
+        var outcome = new StoreScanOutcome();
 
         try
         {
@@ -111,11 +145,14 @@ public class CertificateAudit : IAuditModule
             {
                 try
                 {
-                    certs.Add(ExtractCertInfo(cert, label, storeName));
+                    outcome.Certificates.Add(ExtractCertInfo(cert, label, storeName));
                 }
                 catch
                 {
-                    // Skip malformed certificates
+                    // Malformed or unreadable certificate — counted so the
+                    // analysis can report it instead of pretending the
+                    // store was fully checked.
+                    outcome.SkippedCertificates++;
                 }
                 finally
                 {
@@ -123,12 +160,29 @@ public class CertificateAudit : IAuditModule
                 }
             }
         }
-        catch
+        catch (Exception ex) when (IsStoreNotFound(ex))
         {
-            // Store may not exist or be inaccessible — skip
+            outcome.StoreAbsent = true;
+        }
+        catch (Exception ex)
+        {
+            outcome.Error = $"{ex.GetType().Name}: {ex.Message}";
         }
 
-        return certs;
+        return outcome;
+    }
+
+    /// <summary>
+    /// True when a store-open failure means the store does not exist
+    /// (CRYPT_E_NOT_FOUND, 0x80092004) rather than that it exists but
+    /// could not be read (access denied, corruption, provider failure).
+    /// An absent store has nothing to check; an unreadable store must be
+    /// reported, never folded into an all-clear.
+    /// </summary>
+    internal static bool IsStoreNotFound(Exception ex)
+    {
+        return ex is CryptographicException crypto
+            && crypto.HResult == unchecked((int)0x80092004);
     }
 
     /// <summary>
@@ -139,6 +193,7 @@ public class CertificateAudit : IAuditModule
         var now = DateTimeOffset.UtcNow;
         int? keySize = null;
         string? keyAlgorithm = null;
+        bool keyUnreadable = false;
 
         try
         {
@@ -167,7 +222,18 @@ public class CertificateAudit : IAuditModule
         }
         catch
         {
-            // Key extraction may fail for some certificate types
+            // Key extraction may fail for some certificate types. Recorded
+            // as unknown so the weak-key check is visibly skipped for this
+            // certificate instead of silently passing it.
+            keyUnreadable = true;
+        }
+
+        if (keySize is null)
+        {
+            // No key material readable through the RSA/ECDsa/DSA APIs
+            // (unsupported key type or unreadable key). Unknown is not
+            // weak, but it is also not verified-strong.
+            keyUnreadable = true;
         }
 
         return new CertificateInfo
@@ -180,6 +246,7 @@ public class CertificateAudit : IAuditModule
             SignatureAlgorithm = cert.SignatureAlgorithm.FriendlyName ?? cert.SignatureAlgorithm.Value ?? "Unknown",
             KeyAlgorithm = keyAlgorithm ?? "Unknown",
             KeySize = keySize,
+            KeyUnreadable = keyUnreadable,
             IsSelfSigned = cert.Subject == cert.Issuer,
             StoreLabel = storeLabel,
             StoreName = storeName,
@@ -191,15 +258,36 @@ public class CertificateAudit : IAuditModule
 
     /// <summary>
     /// Analyzes collected certificate metadata and produces findings.
+    /// Assumes every configured store was read; used by callers that
+    /// supply certificate metadata directly.
     /// </summary>
     public void AnalyzeCertificates(List<CertificateInfo> certs, AuditResult result)
     {
+        AnalyzeCertificates(certs, result, new CertificateScanDiagnostics
+        {
+            StoresAttempted = StoresToScan.Count,
+            StoresRead = StoresToScan.Count,
+        });
+    }
+
+    /// <summary>
+    /// Analyzes collected certificate metadata and produces findings,
+    /// qualifying the all-clear summary findings with what the scan
+    /// actually managed to read. When a store could not be opened, or
+    /// certificates in it could not be parsed, the Pass findings are
+    /// withheld and a Warning names the gap — a store that was never
+    /// read must not produce an all-clear.
+    /// </summary>
+    internal void AnalyzeCertificates(List<CertificateInfo> certs, AuditResult result, CertificateScanDiagnostics diagnostics)
+    {
         int expired = 0, expiringSoon = 0, weakAlgo = 0, weakKey = 0;
-        int selfSignedInTrust = 0, totalScanned = 0, notYetValid = 0;
+        int selfSignedInTrust = 0, totalScanned = 0, notYetValid = 0, keyUnreadable = 0;
 
         foreach (var cert in certs)
         {
             totalScanned++;
+            if (cert.KeyUnreadable)
+                keyUnreadable++;
 
             // 1. Expired certificates
             if (cert.IsExpired)
@@ -294,8 +382,49 @@ public class CertificateAudit : IAuditModule
             }
         }
 
-        // Summary findings
-        if (expired == 0 && expiringSoon == 0)
+        // Summary findings. The all-clear Pass findings are only honest
+        // when every store was actually read and every certificate in it
+        // parsed; otherwise the gap is reported instead of an all-clear.
+        bool scanComplete = diagnostics.StoreErrors.Count == 0 && diagnostics.SkippedCertificates == 0;
+
+        if (diagnostics.StoreErrors.Count > 0)
+        {
+            var detail = string.Join("; ",
+                diagnostics.StoreErrors.Select(e => $"'{e.Label}' ({e.Error})"));
+            result.Findings.Add(Finding.Warning(
+                "Some certificate stores could not be checked",
+                $"{diagnostics.StoreErrors.Count} of {diagnostics.StoresAttempted} certificate stores " +
+                $"could not be opened, so their certificates were not audited: {detail}. " +
+                $"Certificates in those stores may include expired, weak, or untrusted entries " +
+                $"that this audit did not see.",
+                Category,
+                "Re-run the audit with sufficient privileges to read every store, or inspect " +
+                "the listed stores manually (certlm.msc / certutil -store)."));
+        }
+
+        if (diagnostics.SkippedCertificates > 0)
+        {
+            result.Findings.Add(Finding.Warning(
+                $"{diagnostics.SkippedCertificates} certificate(s) could not be read and were skipped",
+                $"{diagnostics.SkippedCertificates} certificate(s) in the scanned stores could not " +
+                $"be parsed and were excluded from this audit. A malformed certificate in a trust " +
+                $"store is itself worth investigating.",
+                Category,
+                "Inspect the stores with certlm.msc or 'certutil -store' to identify and remove " +
+                "the unreadable certificates."));
+        }
+
+        if (keyUnreadable > 0)
+        {
+            result.Findings.Add(Finding.Info(
+                $"Public key could not be read for {keyUnreadable} certificate(s)",
+                $"The public key of {keyUnreadable} certificate(s) could not be read through the " +
+                $"RSA/ECDsa/DSA APIs, so the weak-key check was skipped for them. Their signature " +
+                $"algorithms and expiry were still checked.",
+                Category));
+        }
+
+        if (scanComplete && expired == 0 && expiringSoon == 0)
         {
             result.Findings.Add(Finding.Pass(
                 "No expired or expiring certificates",
@@ -303,7 +432,7 @@ public class CertificateAudit : IAuditModule
                 Category));
         }
 
-        if (weakAlgo == 0 && weakKey == 0)
+        if (scanComplete && weakAlgo == 0 && weakKey == 0 && keyUnreadable == 0)
         {
             result.Findings.Add(Finding.Pass(
                 "No weak cryptographic algorithms detected",
@@ -313,11 +442,14 @@ public class CertificateAudit : IAuditModule
 
         result.Findings.Add(Finding.Info(
             $"Certificate store summary: {totalScanned} certificates scanned",
-            $"Scanned {StoresToScan.Count} certificate stores. " +
+            $"Read {diagnostics.StoresRead} of {diagnostics.StoresAttempted} certificate stores " +
+            $"({diagnostics.StoresAbsent} not present, {diagnostics.StoreErrors.Count} unreadable). " +
             $"Found: {expired} expired, {expiringSoon} expiring soon, " +
             $"{weakAlgo} weak algorithms, {weakKey} weak keys, " +
             $"{notYetValid} not-yet-valid, " +
-            $"{selfSignedInTrust} self-signed in trusted stores.",
+            $"{selfSignedInTrust} self-signed in trusted stores, " +
+            $"{diagnostics.SkippedCertificates} skipped unreadable, " +
+            $"{keyUnreadable} with unreadable keys.",
             Category));
     }
 
@@ -365,11 +497,46 @@ public class CertificateAudit : IAuditModule
         public string SignatureAlgorithm { get; set; } = "";
         public string? KeyAlgorithm { get; set; }
         public int? KeySize { get; set; }
+
+        /// <summary>
+        /// True when the public key could not be read (extraction failed
+        /// or no RSA/ECDsa/DSA key material was readable), so the
+        /// weak-key check could not be performed for this certificate.
+        /// Unknown is never treated as weak — and never as verified.
+        /// </summary>
+        public bool KeyUnreadable { get; set; }
         public bool IsSelfSigned { get; set; }
         public string StoreLabel { get; set; } = "";
         public StoreName StoreName { get; set; }
         public int DaysUntilExpiry { get; set; }
         public bool IsExpired { get; set; }
         public bool IsNotYetValid { get; set; }
+    }
+
+    /// <summary>
+    /// Outcome of scanning one store: the certificates read, whether the
+    /// store was absent (nothing to check) or unreadable (an error to
+    /// report), and how many certificates in it could not be parsed.
+    /// </summary>
+    internal class StoreScanOutcome
+    {
+        public List<CertificateInfo> Certificates { get; } = new();
+        public bool StoreAbsent { get; set; }
+        public string? Error { get; set; }
+        public int SkippedCertificates { get; set; }
+    }
+
+    /// <summary>
+    /// What a full scan actually managed to read, so the analysis can
+    /// qualify its all-clear findings: a store that was never opened
+    /// must not produce a Pass.
+    /// </summary>
+    internal class CertificateScanDiagnostics
+    {
+        public int StoresAttempted { get; set; }
+        public int StoresRead { get; set; }
+        public int StoresAbsent { get; set; }
+        public List<(string Label, string Error)> StoreErrors { get; } = new();
+        public int SkippedCertificates { get; set; }
     }
 }

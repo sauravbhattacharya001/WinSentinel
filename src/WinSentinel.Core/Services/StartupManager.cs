@@ -118,6 +118,31 @@ public static class StartupManager
         return enabled ? Register(exePath) : Unregister();
     }
 
+    /// <summary>
+    /// Authoritative outcome of a "start with Windows" toggle request.
+    /// <see cref="IsRegistered"/> is the state the registry actually
+    /// holds after the attempt; <see cref="Succeeded"/> is true only
+    /// when the registry agrees with what was requested.
+    /// </summary>
+    public sealed record StartupToggleOutcome(bool IsRegistered, bool Succeeded);
+
+    /// <summary>
+    /// Resolve a startup-toggle request against the registry state that
+    /// actually resulted. The registry is the truth: a failed apply
+    /// leaves the previous state in place, and a success claim is only
+    /// believed when the registry agrees with it — the same read-back
+    /// rule <see cref="Register"/> and <see cref="Unregister"/> already
+    /// apply to their own writes. Callers must persist and display
+    /// <see cref="StartupToggleOutcome.IsRegistered"/>, never the state
+    /// that was merely requested.
+    /// </summary>
+    public static StartupToggleOutcome ResolveStartupToggle(bool requested, bool applySucceeded, bool isRegistered)
+    {
+        return new StartupToggleOutcome(
+            IsRegistered: isRegistered,
+            Succeeded: applySucceeded && isRegistered == requested);
+    }
+
     private static string GetExecutablePath()
     {
         return Environment.ProcessPath ?? string.Empty;

@@ -71,4 +71,39 @@ public class StartupManagerTests
         var result = StartupManager.Unregister();
         Assert.True(result);
     }
+
+    [Theory]
+    // requested, applySucceeded, isRegistered, expectedState, expectedSucceeded
+    [InlineData(true, true, true, true, true)]    // enable landed
+    [InlineData(false, true, false, false, true)] // disable landed
+    [InlineData(true, false, false, false, false)] // enable failed, stays off
+    [InlineData(false, false, true, true, false)]  // disable failed, stays on
+    [InlineData(true, false, true, true, false)]   // enable failed but already on
+    [InlineData(false, false, false, false, false)] // disable failed but already off
+    [InlineData(true, true, false, false, false)]  // apply claimed success; registry disagrees
+    [InlineData(false, true, true, true, false)]   // apply claimed success; registry disagrees
+    public void ResolveStartupToggle_RegistryIsTruth(
+        bool requested, bool applySucceeded, bool isRegistered,
+        bool expectedState, bool expectedSucceeded)
+    {
+        var outcome = StartupManager.ResolveStartupToggle(requested, applySucceeded, isRegistered);
+
+        Assert.Equal(expectedState, outcome.IsRegistered);
+        Assert.Equal(expectedSucceeded, outcome.Succeeded);
+    }
+
+    [Fact]
+    public void ResolveStartupToggle_FailedApply_ReportsActualRegistryState()
+    {
+        // An empty exe path makes Register fail without touching the registry,
+        // so the authoritative state must be whatever the registry already holds.
+        var before = StartupManager.IsRegistered();
+
+        var applied = StartupManager.SetStartup(true, string.Empty);
+        Assert.False(applied);
+
+        var outcome = StartupManager.ResolveStartupToggle(true, applied, StartupManager.IsRegistered());
+        Assert.False(outcome.Succeeded);
+        Assert.Equal(before, outcome.IsRegistered);
+    }
 }

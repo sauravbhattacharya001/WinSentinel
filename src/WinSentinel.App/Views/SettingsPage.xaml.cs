@@ -82,8 +82,17 @@ public partial class SettingsPage : Page
         StartMinimizedCheck.IsChecked = _settings.StartMinimized;
         ShowTrayNotificationsCheck.IsChecked = _settings.ShowTrayNotifications;
 
-        // Windows startup
-        StartWithWindowsCheck.IsChecked = _settings.StartWithWindows;
+        // Windows startup — the registry is the truth, not the saved
+        // setting: a past failed toggle (or an external change) can
+        // leave the two disagreeing. Show the registered state and
+        // correct the saved setting so the page stops repeating the lie.
+        var startupRegistered = StartupManager.IsRegistered();
+        StartWithWindowsCheck.IsChecked = startupRegistered;
+        if (_settings.StartWithWindows != startupRegistered)
+        {
+            _settings.StartWithWindows = startupRegistered;
+            _settings.Save();
+        }
         UpdateStartupStatus();
 
         // Populate module checkboxes
@@ -242,22 +251,46 @@ public partial class SettingsPage : Page
     {
         if (_isLoading) return;
 
-        var enabled = StartWithWindowsCheck.IsChecked ?? false;
-        _settings.StartWithWindows = enabled;
+        var requested = StartWithWindowsCheck.IsChecked ?? false;
+        var outcome = StartupManager.ResolveStartupToggle(
+            requested,
+            StartupManager.SetStartup(requested),
+            StartupManager.IsRegistered());
 
-        var success = StartupManager.SetStartup(enabled);
-        if (!success)
+        // The registry is the truth: persist and display the state that
+        // actually landed, never the state that was merely requested.
+        // A failed apply leaves the checkbox on the previous state.
+        if (StartWithWindowsCheck.IsChecked != outcome.IsRegistered)
         {
-            SavedText.Text = "⚠️ Failed to update Windows startup registration";
+            // A programmatic change re-fires this handler; suppress it
+            // with the same _isLoading guard the constructor uses while
+            // LoadSettingsToUI fills the controls.
+            _isLoading = true;
+            try
+            {
+                StartWithWindowsCheck.IsChecked = outcome.IsRegistered;
+            }
+            finally
+            {
+                _isLoading = false;
+            }
         }
 
+        _settings.StartWithWindows = outcome.IsRegistered;
         _settings.Save();
         _trayService?.UpdateSettings(_settings);
         UpdateStartupStatus();
 
-        SavedText.Text = enabled
-            ? "✓ WinSentinel will start with Windows"
-            : "✓ Windows startup registration removed";
+        if (outcome.Succeeded)
+        {
+            SavedText.Text = outcome.IsRegistered
+                ? "✓ WinSentinel will start with Windows"
+                : "✓ Windows startup registration removed";
+        }
+        else
+        {
+            SavedText.Text = "⚠️ Failed to update Windows startup registration";
+        }
     }
 
     private async void ScanNow_Click(object sender, RoutedEventArgs e)

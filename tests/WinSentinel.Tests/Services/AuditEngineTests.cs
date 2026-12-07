@@ -161,8 +161,14 @@ public class AuditEngineTests
         lock (progressUpdates)
         {
             Assert.Equal(2, progressUpdates.Count);
-            first = progressUpdates[0];
-            second = progressUpdates[1];
+
+            // Progress<T> posts callbacks asynchronously, so arrival
+            // order is not guaranteed on a loaded runner — the second
+            // post can overtake the first. Order by the reported
+            // position before asserting on it.
+            var ordered = progressUpdates.OrderBy(u => u.current).ToArray();
+            first = ordered[0];
+            second = ordered[1];
         }
 
         Assert.Equal(1, first.current);

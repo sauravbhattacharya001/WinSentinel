@@ -31,54 +31,54 @@ public class Finding
     /// </summary>
     public static Finding Pass(string title, string description, string category,
         string? remediation = null, string? fixCommand = null) => new()
-    {
-        Title = title,
-        Description = description,
-        Severity = Severity.Pass,
-        Category = category,
-        Remediation = remediation,
-        FixCommand = fixCommand
-    };
+        {
+            Title = title,
+            Description = description,
+            Severity = Severity.Pass,
+            Category = category,
+            Remediation = remediation,
+            FixCommand = fixCommand
+        };
 
     /// <summary>
     /// Create an informational finding (no action required).
     /// </summary>
     public static Finding Info(string title, string description, string category,
         string? remediation = null, string? fixCommand = null) => new()
-    {
-        Title = title,
-        Description = description,
-        Severity = Severity.Info,
-        Category = category,
-        Remediation = remediation,
-        FixCommand = fixCommand
-    };
+        {
+            Title = title,
+            Description = description,
+            Severity = Severity.Info,
+            Category = category,
+            Remediation = remediation,
+            FixCommand = fixCommand
+        };
 
     /// <summary>
     /// Create a warning-level finding.
     /// </summary>
     public static Finding Warning(string title, string description, string category,
         string? remediation = null, string? fixCommand = null) => new()
-    {
-        Title = title,
-        Description = description,
-        Severity = Severity.Warning,
-        Category = category,
-        Remediation = remediation,
-        FixCommand = fixCommand
-    };
+        {
+            Title = title,
+            Description = description,
+            Severity = Severity.Warning,
+            Category = category,
+            Remediation = remediation,
+            FixCommand = fixCommand
+        };
 
     /// <summary>
     /// Create a critical-severity finding.
     /// </summary>
     public static Finding Critical(string title, string description, string category,
         string? remediation = null, string? fixCommand = null) => new()
-    {
-        Title = title,
-        Description = description,
-        Severity = Severity.Critical,
-        Category = category,
-        Remediation = remediation,
-        FixCommand = fixCommand
-    };
+        {
+            Title = title,
+            Description = description,
+            Severity = Severity.Critical,
+            Category = category,
+            Remediation = remediation,
+            FixCommand = fixCommand
+        };
 }

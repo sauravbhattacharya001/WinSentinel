@@ -440,7 +440,8 @@ public sealed class ThreatHuntService
 
         // Intermittent = present in 20-80% of runs (not always, not rarely)
         var intermittent = findingPresence
-            .Where(kv => {
+            .Where(kv =>
+            {
                 var pct = (double)kv.Value / runs.Count;
                 return pct >= 0.2 && pct <= 0.8;
             })

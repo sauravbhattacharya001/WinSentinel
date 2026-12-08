@@ -28,7 +28,6 @@ jobs:
 
     - name: Run Tests
       run: dotnet test --no-build --configuration Release -p:Platform=x64 --verbosity normal
-      continue-on-error: true
 
     - name: Publish App (self-contained x64)
       run: |

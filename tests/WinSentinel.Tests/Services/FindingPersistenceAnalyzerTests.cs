@@ -546,13 +546,13 @@ public class FindingPersistenceAnalyzerTests
     public void PersistenceEntry_ClassificationLabel()
     {
         Assert.Equal("● Chronic", new PersistenceEntry
-            { Classification = PersistenceClass.Chronic }.ClassificationLabel);
+        { Classification = PersistenceClass.Chronic }.ClassificationLabel);
         Assert.Equal("◐ Recurring", new PersistenceEntry
-            { Classification = PersistenceClass.Recurring }.ClassificationLabel);
+        { Classification = PersistenceClass.Recurring }.ClassificationLabel);
         Assert.Equal("○ Transient", new PersistenceEntry
-            { Classification = PersistenceClass.Transient }.ClassificationLabel);
+        { Classification = PersistenceClass.Transient }.ClassificationLabel);
         Assert.Equal("✓ Resolved", new PersistenceEntry
-            { Classification = PersistenceClass.Resolved }.ClassificationLabel);
+        { Classification = PersistenceClass.Resolved }.ClassificationLabel);
     }
 
     // ── FormatSummary ────────────────────────────────────────────────

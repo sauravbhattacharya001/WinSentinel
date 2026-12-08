@@ -8919,33 +8919,33 @@ static async Task<int> HandleBadge(CliOptions options)
             break;
 
         case BadgeAction.Module:
-        {
-            var moduleName = options.ModulesFilter;
-            if (string.IsNullOrWhiteSpace(moduleName))
             {
-                Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine("  Error: --badge module requires --modules <name> to specify which module.");
-                Console.ResetColor();
-                Console.WriteLine("  Example: winsentinel --badge module --modules firewall");
-                return 1;
+                var moduleName = options.ModulesFilter;
+                if (string.IsNullOrWhiteSpace(moduleName))
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("  Error: --badge module requires --modules <name> to specify which module.");
+                    Console.ResetColor();
+                    Console.WriteLine("  Example: winsentinel --badge module --modules firewall");
+                    return 1;
+                }
+                var moduleResult = report.Results.FirstOrDefault(
+                    r => r.ModuleName.Equals(moduleName, StringComparison.OrdinalIgnoreCase)
+                      || r.Category.Equals(moduleName, StringComparison.OrdinalIgnoreCase));
+                if (moduleResult == null)
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine($"  Error: Module '{moduleName}' not found in audit results.");
+                    Console.ResetColor();
+                    Console.WriteLine("  Available modules:");
+                    foreach (var r in report.Results.OrderBy(r => r.Category))
+                        Console.WriteLine($"    - {r.Category} ({r.ModuleName})");
+                    return 1;
+                }
+                svg = generator.GenerateModuleBadge(moduleResult, style);
+                defaultFilename = $"winsentinel-{moduleName.ToLowerInvariant()}.svg";
+                break;
             }
-            var moduleResult = report.Results.FirstOrDefault(
-                r => r.ModuleName.Equals(moduleName, StringComparison.OrdinalIgnoreCase)
-                  || r.Category.Equals(moduleName, StringComparison.OrdinalIgnoreCase));
-            if (moduleResult == null)
-            {
-                Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine($"  Error: Module '{moduleName}' not found in audit results.");
-                Console.ResetColor();
-                Console.WriteLine("  Available modules:");
-                foreach (var r in report.Results.OrderBy(r => r.Category))
-                    Console.WriteLine($"    - {r.Category} ({r.ModuleName})");
-                return 1;
-            }
-            svg = generator.GenerateModuleBadge(moduleResult, style);
-            defaultFilename = $"winsentinel-{moduleName.ToLowerInvariant()}.svg";
-            break;
-        }
 
         case BadgeAction.All:
             svg = generator.GenerateAllModuleBadges(report, style);

@@ -357,7 +357,7 @@ public class ScheduledTaskAudit : IAuditModule
     public void AnalyzeState(ScheduledTaskState state, AuditResult result)
     {
         CheckTaskCount(state, result);
-        
+
         foreach (var task in state.Tasks)
         {
             if (IsKnownSafeTask(task)) continue;

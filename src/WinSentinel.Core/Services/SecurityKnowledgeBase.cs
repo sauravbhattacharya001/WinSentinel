@@ -157,14 +157,22 @@ public class SecurityKnowledgeBase
             TopCwes = cweDistribution
                 .OrderByDescending(kv => kv.Value)
                 .Take(5)
-                .Select(kv => new CweFrequency { CweId = kv.Key, Count = kv.Value,
-                    Name = LookupByCwe(kv.Key)?.Title ?? "" })
+                .Select(kv => new CweFrequency
+                {
+                    CweId = kv.Key,
+                    Count = kv.Value,
+                    Name = LookupByCwe(kv.Key)?.Title ?? ""
+                })
                 .ToList(),
             TopAttackTechniques = attackDistribution
                 .OrderByDescending(kv => kv.Value)
                 .Take(5)
-                .Select(kv => new AttackFrequency { TechniqueId = kv.Key, Count = kv.Value,
-                    Name = LookupByAttackId(kv.Key)?.AttackTechniqueName ?? "" })
+                .Select(kv => new AttackFrequency
+                {
+                    TechniqueId = kv.Key,
+                    Count = kv.Value,
+                    Name = LookupByAttackId(kv.Key)?.AttackTechniqueName ?? ""
+                })
                 .ToList()
         };
     }

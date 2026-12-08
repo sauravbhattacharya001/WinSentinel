@@ -666,8 +666,11 @@ public class FindingAgeTrackerTests
             {
                 var f = findings.Select(f => new FindingRecord
                 {
-                    RunId = i + 1, Title = f.Title, Severity = f.Severity,
-                    ModuleName = f.ModuleName, Description = f.Description
+                    RunId = i + 1,
+                    Title = f.Title,
+                    Severity = f.Severity,
+                    ModuleName = f.ModuleName,
+                    Description = f.Description
                 }).ToList();
                 return MakeRun(i + 1, T0.AddHours(i), 50, f);
             })

@@ -11,14 +11,14 @@ public class RiskAssessmentServiceTests
     private static Finding MakeFinding(Severity severity, string category,
         string title = "Test Finding", string? remediation = null,
         DateTimeOffset? timestamp = null) => new()
-    {
-        Title = title,
-        Description = $"Test finding: {title}",
-        Severity = severity,
-        Category = category,
-        Remediation = remediation,
-        Timestamp = timestamp ?? DateTimeOffset.UtcNow
-    };
+        {
+            Title = title,
+            Description = $"Test finding: {title}",
+            Severity = severity,
+            Category = category,
+            Remediation = remediation,
+            Timestamp = timestamp ?? DateTimeOffset.UtcNow
+        };
 
     private static AuditResult MakeResult(string module, string category, params Finding[] findings) => new()
     {

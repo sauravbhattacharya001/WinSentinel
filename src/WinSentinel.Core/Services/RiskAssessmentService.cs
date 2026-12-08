@@ -117,22 +117,22 @@ public class RiskAssessmentService
 
     internal static readonly Dictionary<string, CategoryRiskProfile> CategoryRiskFactors =
         new(StringComparer.OrdinalIgnoreCase)
-    {
-        //                                        Exploit  Impact  Environ
-        ["Network"]     = new CategoryRiskProfile( 9.0,     8.5,    9.0),  // Remote, lateral movement
-        ["Firewall"]    = new CategoryRiskProfile( 8.5,     8.0,    9.0),  // Direct network exposure
-        ["Update"]      = new CategoryRiskProfile( 8.0,     7.5,    7.0),  // Known CVEs, public exploits
-        ["Browser"]     = new CategoryRiskProfile( 7.5,     6.0,    8.0),  // Large user-facing surface
-        ["Account"]     = new CategoryRiskProfile( 7.0,     9.0,    6.0),  // Credential attacks
-        ["Encryption"]  = new CategoryRiskProfile( 6.5,     9.5,    5.0),  // Data exposure if breached
-        ["Privacy"]     = new CategoryRiskProfile( 6.0,     6.5,    5.0),  // Data leakage
-        ["Defender"]    = new CategoryRiskProfile( 5.5,     7.0,    4.0),  // AV/EDR blind spots
-        ["EventLog"]    = new CategoryRiskProfile( 5.0,     5.0,    3.0),  // Evidence tampering
-        ["Process"]     = new CategoryRiskProfile( 4.5,     5.5,    3.0),  // Local exploitation
-        ["AppSecurity"] = new CategoryRiskProfile( 4.0,     3.5,    3.0),  // Application-level
-        ["Startup"]     = new CategoryRiskProfile( 3.5,     4.5,    2.0),  // Persistence, local access
-        ["System"]      = new CategoryRiskProfile( 3.0,     4.0,    2.0),  // Misconfiguration, local
-    };
+        {
+            //                                        Exploit  Impact  Environ
+            ["Network"] = new CategoryRiskProfile(9.0, 8.5, 9.0),  // Remote, lateral movement
+            ["Firewall"] = new CategoryRiskProfile(8.5, 8.0, 9.0),  // Direct network exposure
+            ["Update"] = new CategoryRiskProfile(8.0, 7.5, 7.0),  // Known CVEs, public exploits
+            ["Browser"] = new CategoryRiskProfile(7.5, 6.0, 8.0),  // Large user-facing surface
+            ["Account"] = new CategoryRiskProfile(7.0, 9.0, 6.0),  // Credential attacks
+            ["Encryption"] = new CategoryRiskProfile(6.5, 9.5, 5.0),  // Data exposure if breached
+            ["Privacy"] = new CategoryRiskProfile(6.0, 6.5, 5.0),  // Data leakage
+            ["Defender"] = new CategoryRiskProfile(5.5, 7.0, 4.0),  // AV/EDR blind spots
+            ["EventLog"] = new CategoryRiskProfile(5.0, 5.0, 3.0),  // Evidence tampering
+            ["Process"] = new CategoryRiskProfile(4.5, 5.5, 3.0),  // Local exploitation
+            ["AppSecurity"] = new CategoryRiskProfile(4.0, 3.5, 3.0),  // Application-level
+            ["Startup"] = new CategoryRiskProfile(3.5, 4.5, 2.0),  // Persistence, local access
+            ["System"] = new CategoryRiskProfile(3.0, 4.0, 2.0),  // Misconfiguration, local
+        };
 
     /// <summary>
     /// Assess risk for all findings in a security report.
@@ -339,8 +339,8 @@ public class RiskAssessmentService
 
         if (age.TotalDays > 90) return 10.0;  // 3+ months old
         if (age.TotalDays > 30) return 7.0;   // 1-3 months
-        if (age.TotalDays > 7)  return 4.0;   // 1-4 weeks
-        if (age.TotalDays > 1)  return 2.0;   // 1-7 days
+        if (age.TotalDays > 7) return 4.0;   // 1-4 weeks
+        if (age.TotalDays > 1) return 2.0;   // 1-7 days
         return 1.0;                            // Fresh
     }
 

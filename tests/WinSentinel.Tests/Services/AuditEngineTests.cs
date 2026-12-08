@@ -510,8 +510,10 @@ public class AuditEngineTests
             await Task.Delay(10000, ct); // 10 seconds, but should be cancelled
             return new AuditResult
             {
-                ModuleName = Name, Category = Category,
-                StartTime = DateTimeOffset.UtcNow, EndTime = DateTimeOffset.UtcNow,
+                ModuleName = Name,
+                Category = Category,
+                StartTime = DateTimeOffset.UtcNow,
+                EndTime = DateTimeOffset.UtcNow,
                 Findings = { Finding.Pass("OK", "Done", Category) }
             };
         }
@@ -527,8 +529,10 @@ public class AuditEngineTests
         public Task<AuditResult> RunAuditAsync(CancellationToken ct = default) =>
             Task.FromResult(new AuditResult
             {
-                ModuleName = Name, Category = Category,
-                StartTime = DateTimeOffset.UtcNow, EndTime = DateTimeOffset.UtcNow,
+                ModuleName = Name,
+                Category = Category,
+                StartTime = DateTimeOffset.UtcNow,
+                EndTime = DateTimeOffset.UtcNow,
                 Findings = { Finding.Pass("All Good", "Everything checks out", Category) }
             });
     }
@@ -541,8 +545,10 @@ public class AuditEngineTests
         public Task<AuditResult> RunAuditAsync(CancellationToken ct = default) =>
             Task.FromResult(new AuditResult
             {
-                ModuleName = Name, Category = Category,
-                StartTime = DateTimeOffset.UtcNow, EndTime = DateTimeOffset.UtcNow,
+                ModuleName = Name,
+                Category = Category,
+                StartTime = DateTimeOffset.UtcNow,
+                EndTime = DateTimeOffset.UtcNow,
                 Findings = { Finding.Warning("Minor Issue", "Not great", Category, "Fix it") }
             });
     }
@@ -555,8 +561,10 @@ public class AuditEngineTests
         public Task<AuditResult> RunAuditAsync(CancellationToken ct = default) =>
             Task.FromResult(new AuditResult
             {
-                ModuleName = Name, Category = Category,
-                StartTime = DateTimeOffset.UtcNow, EndTime = DateTimeOffset.UtcNow,
+                ModuleName = Name,
+                Category = Category,
+                StartTime = DateTimeOffset.UtcNow,
+                EndTime = DateTimeOffset.UtcNow,
                 Findings = { Finding.Critical("Bad Thing", "Very bad", Category, "Fix now", "fix-cmd") }
             });
     }

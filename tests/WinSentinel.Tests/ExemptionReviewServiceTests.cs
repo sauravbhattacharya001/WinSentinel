@@ -99,8 +99,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "test", CreatedAt = now.AddDays(-5),
-            ExpiresAt = now.AddDays(30), Enabled = true
+            Pattern = "test",
+            CreatedAt = now.AddDays(-5),
+            ExpiresAt = now.AddDays(30),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -118,8 +120,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "expiring", CreatedAt = now.AddDays(-10),
-            ExpiresAt = now.AddDays(3), Enabled = true
+            Pattern = "expiring",
+            CreatedAt = now.AddDays(-10),
+            ExpiresAt = now.AddDays(3),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -134,8 +138,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "today", CreatedAt = now.AddDays(-10),
-            ExpiresAt = now.AddHours(5), Enabled = true
+            Pattern = "today",
+            CreatedAt = now.AddDays(-10),
+            ExpiresAt = now.AddHours(5),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -151,8 +157,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "tomorrow", CreatedAt = now.AddDays(-10),
-            ExpiresAt = now.AddDays(1).AddHours(1), Enabled = true
+            Pattern = "tomorrow",
+            CreatedAt = now.AddDays(-10),
+            ExpiresAt = now.AddDays(1).AddHours(1),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -167,8 +175,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "far", CreatedAt = now.AddDays(-5),
-            ExpiresAt = now.AddDays(20), Enabled = true
+            Pattern = "far",
+            CreatedAt = now.AddDays(-5),
+            ExpiresAt = now.AddDays(20),
+            Enabled = true
         });
 
         review.ExpiryWarningDays = 30;
@@ -202,8 +212,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "old", CreatedAt = now.AddDays(-30),
-            ExpiresAt = now.AddDays(-5), Enabled = true
+            Pattern = "old",
+            CreatedAt = now.AddDays(-30),
+            ExpiresAt = now.AddDays(-5),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -218,8 +230,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "ancient", CreatedAt = now.AddDays(-200),
-            ExpiresAt = now.AddDays(-100), Enabled = true
+            Pattern = "ancient",
+            CreatedAt = now.AddDays(-200),
+            ExpiresAt = now.AddDays(-100),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -235,7 +249,9 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "stale", CreatedAt = now.AddDays(-120), Enabled = true
+            Pattern = "stale",
+            CreatedAt = now.AddDays(-120),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -250,7 +266,9 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "p", CreatedAt = now.AddDays(-50), Enabled = true
+            Pattern = "p",
+            CreatedAt = now.AddDays(-50),
+            Enabled = true
         });
 
         review.StaleDays = 30;
@@ -282,7 +300,9 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "young", CreatedAt = now.AddDays(-30), Enabled = true
+            Pattern = "young",
+            CreatedAt = now.AddDays(-30),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -298,7 +318,9 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "disabled", Enabled = false, CreatedAt = now
+            Pattern = "disabled",
+            Enabled = false,
+            CreatedAt = now
         });
 
         var result = review.Review(asOf: now);
@@ -313,7 +335,9 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "disabled", Enabled = false, CreatedAt = now
+            Pattern = "disabled",
+            Enabled = false,
+            CreatedAt = now
         });
 
         var result = review.Review(asOf: now);
@@ -459,7 +483,9 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "no expiry", CreatedAt = now.AddDays(-5), Enabled = true
+            Pattern = "no expiry",
+            CreatedAt = now.AddDays(-5),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -474,8 +500,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "p", CreatedAt = now.AddDays(-42),
-            ExpiresAt = now.AddDays(30), Enabled = true
+            Pattern = "p",
+            CreatedAt = now.AddDays(-42),
+            ExpiresAt = now.AddDays(30),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);
@@ -491,7 +519,10 @@ public class ExemptionReviewServiceTests : IDisposable
 
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "p", CreatedAt = createdAt, ExpiresAt = expiresAt, Enabled = true
+            Pattern = "p",
+            CreatedAt = createdAt,
+            ExpiresAt = expiresAt,
+            Enabled = true
         });
 
         // Before expiry
@@ -510,8 +541,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "both", CreatedAt = now.AddDays(-30),
-            ExpiresAt = now.AddDays(-5), Enabled = false
+            Pattern = "both",
+            CreatedAt = now.AddDays(-30),
+            ExpiresAt = now.AddDays(-5),
+            Enabled = false
         });
 
         var result = review.Review(asOf: now);
@@ -526,8 +559,10 @@ public class ExemptionReviewServiceTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         var (_, review) = CreateServices(new IgnoreRule
         {
-            Pattern = "ok", CreatedAt = now.AddDays(-5),
-            ExpiresAt = now.AddDays(30), Enabled = true
+            Pattern = "ok",
+            CreatedAt = now.AddDays(-5),
+            ExpiresAt = now.AddDays(30),
+            Enabled = true
         });
 
         var result = review.Review(asOf: now);

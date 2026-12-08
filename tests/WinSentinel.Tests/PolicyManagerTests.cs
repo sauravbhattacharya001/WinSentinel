@@ -94,7 +94,7 @@ public class PolicyManagerTests : IDisposable
     }
 
     [Fact]
-    
+
     public void LoadFromFile_ThrowsIfNotFound()
     {
         Assert.Throws<FileNotFoundException>(() =>

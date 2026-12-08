@@ -678,19 +678,27 @@ public class IdentityCredentialAnalyzerTests
     {
         var baseState = new State
         {
-            AdminGroupReadable = true, AdminMemberCount = 1,
-            CachedLogonsConfigured = true, CachedLogonsCount = 1,
-            LsaKeyReadable = true, RunAsPplEnabled = true,
+            AdminGroupReadable = true,
+            AdminMemberCount = 1,
+            CachedLogonsConfigured = true,
+            CachedLogonsCount = 1,
+            LsaKeyReadable = true,
+            RunAsPplEnabled = true,
             DeviceGuardKeyPresent = true,
             WDigestKeyReadable = false                 // WDigest finding suppressed
         };
         var wdigestState = new State
         {
-            AdminGroupReadable = true, AdminMemberCount = 1,
-            CachedLogonsConfigured = true, CachedLogonsCount = 1,
-            LsaKeyReadable = true, RunAsPplEnabled = true,
+            AdminGroupReadable = true,
+            AdminMemberCount = 1,
+            CachedLogonsConfigured = true,
+            CachedLogonsCount = 1,
+            LsaKeyReadable = true,
+            RunAsPplEnabled = true,
             DeviceGuardKeyPresent = true,
-            WDigestKeyReadable = true, WDigestValueSet = true, WDigestUseLogonCredential = 1
+            WDigestKeyReadable = true,
+            WDigestValueSet = true,
+            WDigestUseLogonCredential = 1
         };
 
         var baseCount = IdentityCredentialAnalyzer.BuildFindings(baseState).Count;

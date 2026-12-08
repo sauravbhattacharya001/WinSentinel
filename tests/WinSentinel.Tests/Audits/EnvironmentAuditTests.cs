@@ -134,7 +134,9 @@ public class EnvironmentAuditTests
         state.SystemPathEntries.Insert(0, "bin");
         state.PathDirectoryDetails["bin"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = "bin", IsRelative = true, Scope = "System"
+            Path = "bin",
+            IsRelative = true,
+            Scope = "System"
         };
 
         var result = RunAnalysis(state);
@@ -151,7 +153,10 @@ public class EnvironmentAuditTests
         state.SystemPathEntries.Add(@"\\fileserver\tools");
         state.PathDirectoryDetails[@"\\fileserver\tools"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = @"\\fileserver\tools", IsUnc = true, Exists = true, Scope = "System"
+            Path = @"\\fileserver\tools",
+            IsUnc = true,
+            Exists = true,
+            Scope = "System"
         };
 
         var result = RunAnalysis(state);
@@ -167,7 +172,9 @@ public class EnvironmentAuditTests
         state.SystemPathEntries.Add(@"C:\Nonexistent\Dir");
         state.PathDirectoryDetails[@"C:\Nonexistent\Dir"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = @"C:\Nonexistent\Dir", Exists = false, Scope = "System"
+            Path = @"C:\Nonexistent\Dir",
+            Exists = false,
+            Scope = "System"
         };
 
         var result = RunAnalysis(state);
@@ -247,7 +254,9 @@ public class EnvironmentAuditTests
         state.UserPathEntries.Add("scripts");
         state.PathDirectoryDetails["scripts"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = "scripts", IsRelative = true, Scope = "User"
+            Path = "scripts",
+            IsRelative = true,
+            Scope = "User"
         };
 
         var result = RunAnalysis(state);
@@ -263,7 +272,9 @@ public class EnvironmentAuditTests
         state.UserPathEntries.Add(@"\\nas\shared\tools");
         state.PathDirectoryDetails[@"\\nas\shared\tools"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = @"\\nas\shared\tools", IsUnc = true, Scope = "User"
+            Path = @"\\nas\shared\tools",
+            IsUnc = true,
+            Scope = "User"
         };
 
         var result = RunAnalysis(state);
@@ -566,7 +577,9 @@ public class EnvironmentAuditTests
         state.SystemPathEntries.Insert(0, ".");
         state.PathDirectoryDetails["."] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = ".", IsRelative = true, Scope = "System"
+            Path = ".",
+            IsRelative = true,
+            Scope = "System"
         };
         // Secret
         state.SystemVariables["DB_PASSWORD"] = "hunter2";
@@ -587,11 +600,17 @@ public class EnvironmentAuditTests
         state.SystemPathEntries.Insert(1, @"C:\Users\Attacker\bin2");
         state.PathDirectoryDetails[@"C:\Users\Attacker\bin1"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = @"C:\Users\Attacker\bin1", Exists = true, IsWritable = true, Scope = "System"
+            Path = @"C:\Users\Attacker\bin1",
+            Exists = true,
+            IsWritable = true,
+            Scope = "System"
         };
         state.PathDirectoryDetails[@"C:\Users\Attacker\bin2"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = @"C:\Users\Attacker\bin2", Exists = true, IsWritable = true, Scope = "System"
+            Path = @"C:\Users\Attacker\bin2",
+            Exists = true,
+            IsWritable = true,
+            Scope = "System"
         };
 
         var result = RunAnalysis(state);
@@ -658,7 +677,9 @@ public class EnvironmentAuditTests
         state.SystemPathEntries.Insert(0, "bin");
         state.PathDirectoryDetails["bin"] = new EnvironmentAudit.PathDirectoryInfo
         {
-            Path = "bin", IsRelative = true, Scope = "System"
+            Path = "bin",
+            IsRelative = true,
+            Scope = "System"
         };
 
         var result = RunAnalysis(state);

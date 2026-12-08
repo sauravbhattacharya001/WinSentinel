@@ -94,8 +94,8 @@ public class VitalSignsService : IDisposable
 
         var status = (bpm, lastScanAgo) switch
         {
-            (< 40, _) => VitalStatus.Critical,
-            (< 55, _) => VitalStatus.Elevated,
+            ( < 40, _) => VitalStatus.Critical,
+            ( < 55, _) => VitalStatus.Elevated,
             (_, > 48) => VitalStatus.Critical,
             (_, > 24) => VitalStatus.Elevated,
             _ => VitalStatus.Normal
@@ -120,8 +120,8 @@ public class VitalSignsService : IDisposable
 
         var status = (current, volatility) switch
         {
-            (< 50, _) => VitalStatus.Critical,
-            (< 70, _) => VitalStatus.Elevated,
+            ( < 50, _) => VitalStatus.Critical,
+            ( < 70, _) => VitalStatus.Elevated,
             (_, > 15) => VitalStatus.Elevated,
             _ => VitalStatus.Normal
         };

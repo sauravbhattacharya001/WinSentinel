@@ -33,17 +33,17 @@ public class ScheduledTaskLolbinScriptTests
         string principal = "",
         string runLevel = "LeastPrivilege",
         params string[] triggers) => new()
-    {
-        TaskName = name,
-        TaskPath = @"\",
-        Principal = principal,
-        RunLevel = runLevel,
-        Triggers = triggers.ToList(),
-        Actions = new List<TaskAction>
+        {
+            TaskName = name,
+            TaskPath = @"\",
+            Principal = principal,
+            RunLevel = runLevel,
+            Triggers = triggers.ToList(),
+            Actions = new List<TaskAction>
         {
             new() { Execute = execute, Arguments = arguments }
         },
-    };
+        };
 
     private static AuditResult Analyze(params TaskEntry[] tasks)
     {

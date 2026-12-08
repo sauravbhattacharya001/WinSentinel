@@ -82,38 +82,38 @@ public class AttackPathAnalyzer
     /// </summary>
     private static readonly Dictionary<string, AttackStage> CategoryStageMap =
         new(StringComparer.OrdinalIgnoreCase)
-    {
-        // Initial Access
-        ["Firewall"] = AttackStage.InitialAccess,
-        ["Network"] = AttackStage.InitialAccess,
-        ["WiFi"] = AttackStage.InitialAccess,
-        ["RemoteAccess"] = AttackStage.InitialAccess,
-        ["RDP"] = AttackStage.InitialAccess,
-        ["Bluetooth"] = AttackStage.InitialAccess,
-        ["SMB"] = AttackStage.InitialAccess,
-        // Execution
-        ["PowerShell"] = AttackStage.Execution,
-        ["Application"] = AttackStage.Execution,
-        ["Browser"] = AttackStage.Execution,
-        ["Drivers"] = AttackStage.Execution,
-        // Persistence
-        ["Startup"] = AttackStage.Persistence,
-        ["ScheduledTasks"] = AttackStage.Persistence,
-        ["Services"] = AttackStage.Persistence,
-        ["Registry"] = AttackStage.Persistence,
-        // Privilege Escalation
-        ["Accounts"] = AttackStage.PrivilegeEscalation,
-        ["Credentials"] = AttackStage.PrivilegeEscalation,
-        ["Certificate"] = AttackStage.PrivilegeEscalation,
-        ["GroupPolicy"] = AttackStage.PrivilegeEscalation,
-        // Lateral Movement
-        ["DNS"] = AttackStage.LateralMovement,
-        ["WinRM"] = AttackStage.LateralMovement,
-        // Exfiltration
-        ["Privacy"] = AttackStage.Exfiltration,
-        ["Encryption"] = AttackStage.Exfiltration,
-        ["Backup"] = AttackStage.Exfiltration,
-    };
+        {
+            // Initial Access
+            ["Firewall"] = AttackStage.InitialAccess,
+            ["Network"] = AttackStage.InitialAccess,
+            ["WiFi"] = AttackStage.InitialAccess,
+            ["RemoteAccess"] = AttackStage.InitialAccess,
+            ["RDP"] = AttackStage.InitialAccess,
+            ["Bluetooth"] = AttackStage.InitialAccess,
+            ["SMB"] = AttackStage.InitialAccess,
+            // Execution
+            ["PowerShell"] = AttackStage.Execution,
+            ["Application"] = AttackStage.Execution,
+            ["Browser"] = AttackStage.Execution,
+            ["Drivers"] = AttackStage.Execution,
+            // Persistence
+            ["Startup"] = AttackStage.Persistence,
+            ["ScheduledTasks"] = AttackStage.Persistence,
+            ["Services"] = AttackStage.Persistence,
+            ["Registry"] = AttackStage.Persistence,
+            // Privilege Escalation
+            ["Accounts"] = AttackStage.PrivilegeEscalation,
+            ["Credentials"] = AttackStage.PrivilegeEscalation,
+            ["Certificate"] = AttackStage.PrivilegeEscalation,
+            ["GroupPolicy"] = AttackStage.PrivilegeEscalation,
+            // Lateral Movement
+            ["DNS"] = AttackStage.LateralMovement,
+            ["WinRM"] = AttackStage.LateralMovement,
+            // Exfiltration
+            ["Privacy"] = AttackStage.Exfiltration,
+            ["Encryption"] = AttackStage.Exfiltration,
+            ["Backup"] = AttackStage.Exfiltration,
+        };
 
     // ── Result models ────────────────────────────────────────────
 
@@ -328,57 +328,57 @@ public class AttackPathAnalyzer
         }
 
         foreach (var auditResult in report.Results)
-        foreach (var finding in auditResult.Findings)
-        {
-            // Skip passed/info findings — they're not exploitable
-            if (finding.Severity < Severity.Warning) continue;
-
-            AttackStage? stage = null;
-            string? techId = null;
-            string? techName = null;
-
-            // Try MITRE tactic → stage mapping via precomputed flat list
-            if (flatTechniques.Count > 0)
+            foreach (var finding in auditResult.Findings)
             {
-                foreach (var (mappedStage, tech) in flatTechniques)
+                // Skip passed/info findings — they're not exploitable
+                if (finding.Severity < Severity.Warning) continue;
+
+                AttackStage? stage = null;
+                string? techId = null;
+                string? techName = null;
+
+                // Try MITRE tactic → stage mapping via precomputed flat list
+                if (flatTechniques.Count > 0)
                 {
-                    if (CategoryMatchesTechnique(auditResult.Category, finding, tech))
+                    foreach (var (mappedStage, tech) in flatTechniques)
                     {
-                        stage = mappedStage;
-                        techId = tech.TechniqueId;
-                        techName = tech.TechniqueName;
-                        break;
+                        if (CategoryMatchesTechnique(auditResult.Category, finding, tech))
+                        {
+                            stage = mappedStage;
+                            techId = tech.TechniqueId;
+                            techName = tech.TechniqueName;
+                            break;
+                        }
                     }
                 }
+
+                // Fallback: category → stage mapping
+                if (!stage.HasValue && CategoryStageMap.TryGetValue(auditResult.Category, out var catStage))
+                {
+                    stage = catStage;
+                }
+
+                // Also try finding's own category field
+                if (!stage.HasValue && !string.IsNullOrEmpty(finding.Category) &&
+                    CategoryStageMap.TryGetValue(finding.Category, out var findCatStage))
+                {
+                    stage = findCatStage;
+                }
+
+                if (!stage.HasValue) continue; // Can't classify — skip
+
+                if (!result.ContainsKey(stage.Value))
+                    result[stage.Value] = new List<AttackStep>();
+
+                result[stage.Value].Add(new AttackStep
+                {
+                    Stage = stage.Value,
+                    Finding = finding,
+                    TechniqueId = techId,
+                    TechniqueName = techName,
+                    Module = auditResult.ModuleName,
+                });
             }
-
-            // Fallback: category → stage mapping
-            if (!stage.HasValue && CategoryStageMap.TryGetValue(auditResult.Category, out var catStage))
-            {
-                stage = catStage;
-            }
-
-            // Also try finding's own category field
-            if (!stage.HasValue && !string.IsNullOrEmpty(finding.Category) &&
-                CategoryStageMap.TryGetValue(finding.Category, out var findCatStage))
-            {
-                stage = findCatStage;
-            }
-
-            if (!stage.HasValue) continue; // Can't classify — skip
-
-            if (!result.ContainsKey(stage.Value))
-                result[stage.Value] = new List<AttackStep>();
-
-            result[stage.Value].Add(new AttackStep
-            {
-                Stage = stage.Value,
-                Finding = finding,
-                TechniqueId = techId,
-                TechniqueName = techName,
-                Module = auditResult.ModuleName,
-            });
-        }
 
         return result;
     }
@@ -557,19 +557,19 @@ public class AttackPathAnalyzer
             StringComparer.OrdinalIgnoreCase);
 
         foreach (var path in paths)
-        foreach (var step in path.Steps)
-        {
-            var key = step.Finding.Title;
-            if (findingPaths.TryGetValue(key, out var existing))
+            foreach (var step in path.Steps)
             {
-                findingPaths[key] = (existing.Finding, existing.Module,
-                    existing.TotalRisk + path.ExploitabilityScore, existing.Count + 1);
+                var key = step.Finding.Title;
+                if (findingPaths.TryGetValue(key, out var existing))
+                {
+                    findingPaths[key] = (existing.Finding, existing.Module,
+                        existing.TotalRisk + path.ExploitabilityScore, existing.Count + 1);
+                }
+                else
+                {
+                    findingPaths[key] = (step.Finding, step.Module, path.ExploitabilityScore, 1);
+                }
             }
-            else
-            {
-                findingPaths[key] = (step.Finding, step.Module, path.ExploitabilityScore, 1);
-            }
-        }
 
         var chokepoints = findingPaths.Values
             .Where(f => f.Count >= 1)

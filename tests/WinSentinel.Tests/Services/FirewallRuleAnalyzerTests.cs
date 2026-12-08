@@ -27,19 +27,19 @@ public class FirewallRuleAnalyzerTests
         string profile = "Any",
         string remotePort = "Any",
         string localAddress = "Any") => new()
-    {
-        Name = name,
-        Enabled = enabled,
-        Direction = direction,
-        Action = action,
-        Protocol = protocol,
-        LocalPort = localPort,
-        RemoteAddress = remoteAddress,
-        Program = program,
-        Profile = profile,
-        RemotePort = remotePort,
-        LocalAddress = localAddress,
-    };
+        {
+            Name = name,
+            Enabled = enabled,
+            Direction = direction,
+            Action = action,
+            Protocol = protocol,
+            LocalPort = localPort,
+            RemoteAddress = remoteAddress,
+            Program = program,
+            Profile = profile,
+            RemotePort = remotePort,
+            LocalAddress = localAddress,
+        };
 
     // ===================== Empty State =====================
 

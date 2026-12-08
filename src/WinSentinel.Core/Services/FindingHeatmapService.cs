@@ -77,8 +77,11 @@ public class FindingHeatmapService
             .Take(options.TopHotspots)
             .Select(c => new Hotspot
             {
-                DayOfWeek = c.DayOfWeek, Hour = c.Hour,
-                Count = c.Count, WeightedScore = c.WeightedScore, Intensity = c.Intensity
+                DayOfWeek = c.DayOfWeek,
+                Hour = c.Hour,
+                Count = c.Count,
+                WeightedScore = c.WeightedScore,
+                Intensity = c.Intensity
             })
             .ToList();
 
@@ -130,7 +133,11 @@ public class FindingHeatmapService
             {
                 var ch = result.Grid[d, h].Intensity switch
                 {
-                    0 => "  ·", < 2 => "  ░", < 5 => "  ▒", < 8 => "  ▓", _ => "  █"
+                    0 => "  ·",
+                    < 2 => "  ░",
+                    < 5 => "  ▒",
+                    < 8 => "  ▓",
+                    _ => "  █"
                 };
                 sb.Append(ch);
             }
@@ -160,20 +167,25 @@ public class FindingHeatmapService
         ArgumentNullException.ThrowIfNull(result);
         var export = new
         {
-            result.Summary, result.Hotspots, result.Patterns,
+            result.Summary,
+            result.Hotspots,
+            result.Patterns,
             Grid = Enumerable.Range(0, 7).Select(d => new
             {
                 Day = DayNames[d],
                 Hours = Enumerable.Range(0, 24).Select(h => new
                 {
-                    Hour = h, result.Grid[d, h].Count,
-                    result.Grid[d, h].WeightedScore, result.Grid[d, h].Intensity
+                    Hour = h,
+                    result.Grid[d, h].Count,
+                    result.Grid[d, h].WeightedScore,
+                    result.Grid[d, h].Intensity
                 })
             })
         };
         return JsonSerializer.Serialize(export, new JsonSerializerOptions
         {
-            WriteIndented = true, Converters = { new JsonStringEnumConverter() }
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() }
         });
     }
 
@@ -195,23 +207,35 @@ public class FindingHeatmapService
             }
 
         if (offHours > businessHours * 2 && offHours > 0)
-            patterns.Add(new HeatmapPattern { Type = PatternType.OffHoursActivity,
-                Description = $"Off-hours activity is {(offHours / Math.Max(1, businessHours)):F1}x higher than business hours — possible automated attacks or unauthorized access." });
+            patterns.Add(new HeatmapPattern
+            {
+                Type = PatternType.OffHoursActivity,
+                Description = $"Off-hours activity is {(offHours / Math.Max(1, businessHours)):F1}x higher than business hours — possible automated attacks or unauthorized access."
+            });
 
         double avgWeekday = weekday / 5.0, avgWeekend = weekend / 2.0;
         if (avgWeekend > avgWeekday * 1.5 && avgWeekend > 0)
-            patterns.Add(new HeatmapPattern { Type = PatternType.WeekendSpike,
-                Description = $"Weekend average ({avgWeekend:F1}) is {(avgWeekend / Math.Max(1, avgWeekday)):F1}x weekday average — investigate unattended-hours activity." });
+            patterns.Add(new HeatmapPattern
+            {
+                Type = PatternType.WeekendSpike,
+                Description = $"Weekend average ({avgWeekend:F1}) is {(avgWeekend / Math.Max(1, avgWeekday)):F1}x weekday average — investigate unattended-hours activity."
+            });
 
         if (total > 0 && lateNight / total > 0.3)
-            patterns.Add(new HeatmapPattern { Type = PatternType.LateNightConcentration,
-                Description = $"{(lateNight / total * 100):F0}% of weighted findings occur between midnight and 5 AM." });
+            patterns.Add(new HeatmapPattern
+            {
+                Type = PatternType.LateNightConcentration,
+                Description = $"{(lateNight / total * 100):F0}% of weighted findings occur between midnight and 5 AM."
+            });
 
         for (int d = 0; d < 7; d++)
             if (total > 0 && dayTotals[d] / total > 0.4)
             {
-                patterns.Add(new HeatmapPattern { Type = PatternType.SingleDayDominance,
-                    Description = $"{DayNames[d]} accounts for {(dayTotals[d] / total * 100):F0}% of all weighted findings." });
+                patterns.Add(new HeatmapPattern
+                {
+                    Type = PatternType.SingleDayDominance,
+                    Description = $"{DayNames[d]} accounts for {(dayTotals[d] / total * 100):F0}% of all weighted findings."
+                });
                 break;
             }
 
@@ -220,24 +244,36 @@ public class FindingHeatmapService
             for (int h = 0; h < 24; h++)
                 if (maxWeight > 0 && grid[d, h].WeightedScore > maxWeight * 0.8) burstCount++;
         if (burstCount == 1)
-            patterns.Add(new HeatmapPattern { Type = PatternType.BurstPattern,
-                Description = "Single time slot dominates the heatmap — possible targeted or scheduled attack." });
+            patterns.Add(new HeatmapPattern
+            {
+                Type = PatternType.BurstPattern,
+                Description = "Single time slot dominates the heatmap — possible targeted or scheduled attack."
+            });
 
         return patterns;
     }
 
     private static int DayIndex(DayOfWeek dow) => dow switch
     {
-        DayOfWeek.Monday => 0, DayOfWeek.Tuesday => 1, DayOfWeek.Wednesday => 2,
-        DayOfWeek.Thursday => 3, DayOfWeek.Friday => 4, DayOfWeek.Saturday => 5,
-        DayOfWeek.Sunday => 6, _ => 0
+        DayOfWeek.Monday => 0,
+        DayOfWeek.Tuesday => 1,
+        DayOfWeek.Wednesday => 2,
+        DayOfWeek.Thursday => 3,
+        DayOfWeek.Friday => 4,
+        DayOfWeek.Saturday => 5,
+        DayOfWeek.Sunday => 6,
+        _ => 0
     };
 
     private static bool IsWeekday(DayOfWeek dow) => dow != DayOfWeek.Saturday && dow != DayOfWeek.Sunday;
 
     private static double SeverityWeight(Severity s) => s switch
     {
-        Severity.Pass => 0, Severity.Info => 1, Severity.Warning => 3, Severity.Critical => 10, _ => 0
+        Severity.Pass => 0,
+        Severity.Info => 1,
+        Severity.Warning => 3,
+        Severity.Critical => 10,
+        _ => 0
     };
 }
 

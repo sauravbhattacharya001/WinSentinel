@@ -283,7 +283,11 @@ public class IncidentResponseSLAComplianceAdvisor
 
     private static int PriorityRank(string p) => p switch
     {
-        "P0" => 0, "P1" => 1, "P2" => 2, "P3" => 3, _ => 9,
+        "P0" => 0,
+        "P1" => 1,
+        "P2" => 2,
+        "P3" => 3,
+        _ => 9,
     };
 
     private static Dictionary<IncidentSeverity, SlaBudget> BuildBudgets(SlaContext ctx)

@@ -16,9 +16,9 @@ public static class SeverityExtensions
     public static int RiskWeight(this Severity severity) => severity switch
     {
         Severity.Critical => 10,
-        Severity.Warning  => 5,
-        Severity.Info     => 1,
-        _                 => 0
+        Severity.Warning => 5,
+        Severity.Info => 1,
+        _ => 0
     };
 
     /// <summary>
@@ -32,10 +32,10 @@ public static class SeverityExtensions
     public static string ShortLabel(this Severity severity) => severity switch
     {
         Severity.Critical => "CRITICAL",
-        Severity.Warning  => "WARNING",
-        Severity.Info     => "INFO",
-        Severity.Pass     => "PASS",
-        _                 => "UNKNOWN"
+        Severity.Warning => "WARNING",
+        Severity.Info => "INFO",
+        Severity.Pass => "PASS",
+        _ => "UNKNOWN"
     };
 
     /// <summary>
@@ -44,10 +44,10 @@ public static class SeverityExtensions
     private static string ResourceKey(this Severity severity) => severity switch
     {
         Severity.Critical => "Severity_Critical",
-        Severity.Warning  => "Severity_Warning",
-        Severity.Info     => "Severity_Info",
-        Severity.Pass     => "Severity_Pass",
-        _                 => "Severity_Info"
+        Severity.Warning => "Severity_Warning",
+        Severity.Info => "Severity_Info",
+        Severity.Pass => "Severity_Pass",
+        _ => "Severity_Info"
     };
 
     /// <summary>

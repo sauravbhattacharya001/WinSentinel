@@ -90,8 +90,14 @@ public static partial class ConsoleFormatter
             Console.Write($"{h.BearingDegrees,8:F0}°");
             var dirArrow = h.Direction switch
             {
-                "N" => "↑", "NE" => "↗", "E" => "→", "SE" => "↘",
-                "S" => "↓", "SW" => "↙", "W" => "←", "NW" => "↖",
+                "N" => "↑",
+                "NE" => "↗",
+                "E" => "→",
+                "SE" => "↘",
+                "S" => "↓",
+                "SW" => "↙",
+                "W" => "←",
+                "NW" => "↖",
                 _ => "•"
             };
             WriteColored($" {dirArrow,-4}", h.Distance > 25 ? ConsoleColor.Red : h.Distance > 10 ? ConsoleColor.Yellow : ConsoleColor.Green);

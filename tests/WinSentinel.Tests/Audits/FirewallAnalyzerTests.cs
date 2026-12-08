@@ -29,15 +29,15 @@ public class FirewallAnalyzerTests
         string localPort = "443",
         string remoteIp = "Any",
         string program = @"C:\app.exe") => new()
-    {
-        Name = name,
-        Enabled = enabled,
-        Action = action,
-        Protocol = protocol,
-        LocalPort = localPort,
-        RemoteIp = remoteIp,
-        Program = program,
-    };
+        {
+            Name = name,
+            Enabled = enabled,
+            Action = action,
+            Protocol = protocol,
+            LocalPort = localPort,
+            RemoteIp = remoteIp,
+            Program = program,
+        };
 
     private static FirewallState SecureState() => new()
     {
@@ -405,12 +405,20 @@ public class FirewallAnalyzerTests
     {
         Assert.False(new FirewallRule
         {
-            Enabled = false, Action = "Allow", LocalPort = "Any", RemoteIp = "Any", Program = "Any",
+            Enabled = false,
+            Action = "Allow",
+            LocalPort = "Any",
+            RemoteIp = "Any",
+            Program = "Any",
         }.IsWideOpenInboundAllow);
 
         Assert.True(new FirewallRule
         {
-            Enabled = true, Action = "allow", LocalPort = "any", RemoteIp = "ANY", Program = "Any",
+            Enabled = true,
+            Action = "allow",
+            LocalPort = "any",
+            RemoteIp = "ANY",
+            Program = "Any",
         }.IsWideOpenInboundAllow);
     }
 

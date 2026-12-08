@@ -58,7 +58,8 @@ public static partial class ConsoleFormatter
 
         // Group by week
         var grouped = events
-            .GroupBy(e => {
+            .GroupBy(e =>
+            {
                 var cal = System.Globalization.CultureInfo.InvariantCulture.Calendar;
                 var week = cal.GetWeekOfYear(e.Start.DateTime, System.Globalization.CalendarWeekRule.FirstDay, DayOfWeek.Monday);
                 return new { e.Start.Year, Week = week };

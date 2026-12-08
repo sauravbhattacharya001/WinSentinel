@@ -10,13 +10,13 @@ public class AttackSurfaceAnalyzerTests
 
     private static Finding MakeFinding(Severity severity, string category,
         string title = "Test Finding", string? remediation = null) => new()
-    {
-        Title = title,
-        Description = $"Test finding: {title}",
-        Severity = severity,
-        Category = category,
-        Remediation = remediation
-    };
+        {
+            Title = title,
+            Description = $"Test finding: {title}",
+            Severity = severity,
+            Category = category,
+            Remediation = remediation
+        };
 
     private static AuditResult MakeResult(string module, string category, params Finding[] findings) => new()
     {

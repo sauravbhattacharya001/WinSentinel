@@ -24,13 +24,13 @@ public class LateralMovementDetectorTests
 
     private static Finding MakeFinding(string title, string desc = "",
         Severity severity = Severity.Warning) => new()
-    {
-        Title = title,
-        Description = desc,
-        Category = "Security",
-        Severity = severity,
-        Timestamp = DateTimeOffset.UtcNow.AddHours(-2)
-    };
+        {
+            Title = title,
+            Description = desc,
+            Category = "Security",
+            Severity = severity,
+            Timestamp = DateTimeOffset.UtcNow.AddHours(-2)
+        };
 
     // ── Basic Tests ──────────────────────────────────────────────
 

@@ -501,9 +501,9 @@ public class IncidentResponsePlaybook
     private static string FormatPriority(Priority p) => p switch
     {
         Priority.P1_Critical => "P1 — Critical",
-        Priority.P2_High     => "P2 — High",
-        Priority.P3_Medium   => "P3 — Medium",
-        Priority.P4_Low      => "P4 — Low",
+        Priority.P2_High => "P2 — High",
+        Priority.P3_Medium => "P3 — Medium",
+        Priority.P4_Low => "P4 — Low",
         _ => p.ToString()
     };
 

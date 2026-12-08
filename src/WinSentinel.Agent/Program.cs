@@ -49,43 +49,43 @@ try
         options.ServiceName = "WinSentinel Agent";
     });
 
-builder.ConfigureServices((context, services) =>
-{
-    // Core agent services
-    services.AddSingleton<AgentState>();
-    services.AddSingleton<AgentConfig>();
-    services.AddSingleton<ThreatLog>();
-
-    // IPC server for UI communication
-    services.AddSingleton<IpcServer>();
-    services.AddSingleton<FixEngine>();
-    services.AddHostedService(sp => sp.GetRequiredService<IpcServer>());
-
-    // Agent Brain components (Step 5)
-    services.AddSingleton<ResponsePolicy>(sp =>
+    builder.ConfigureServices((context, services) =>
     {
-        var config = sp.GetRequiredService<AgentConfig>();
-        var policy = ResponsePolicy.CreateDefault(config.RiskTolerance);
-        policy.Load();
-        return policy;
+        // Core agent services
+        services.AddSingleton<AgentState>();
+        services.AddSingleton<AgentConfig>();
+        services.AddSingleton<ThreatLog>();
+
+        // IPC server for UI communication
+        services.AddSingleton<IpcServer>();
+        services.AddSingleton<FixEngine>();
+        services.AddHostedService(sp => sp.GetRequiredService<IpcServer>());
+
+        // Agent Brain components (Step 5)
+        services.AddSingleton<ResponsePolicy>(sp =>
+        {
+            var config = sp.GetRequiredService<AgentConfig>();
+            var policy = ResponsePolicy.CreateDefault(config.RiskTolerance);
+            policy.Load();
+            return policy;
+        });
+        services.AddSingleton<ThreatCorrelator>();
+        services.AddSingleton<AutoRemediator>();
+        services.AddSingleton<AgentJournal>();
+        services.AddSingleton<AgentBrain>();
+        services.AddSingleton<ChatHandler>();
+
+        // Agent modules
+        services.AddSingleton<IAgentModule, ScheduledAuditModule>();
+        services.AddSingleton<IAgentModule, ProcessMonitorModule>();
+        services.AddSingleton<IAgentModule, FileSystemMonitorModule>();
+        services.AddSingleton<IAgentModule, EventLogMonitorModule>();
+        services.AddSingleton<IAgentModule, NetworkMonitorModule>();
+        services.AddSingleton<IAgentModule, ClipboardMonitorModule>();
+
+        // Main orchestrator
+        services.AddHostedService<AgentService>();
     });
-    services.AddSingleton<ThreatCorrelator>();
-    services.AddSingleton<AutoRemediator>();
-    services.AddSingleton<AgentJournal>();
-    services.AddSingleton<AgentBrain>();
-    services.AddSingleton<ChatHandler>();
-
-    // Agent modules
-    services.AddSingleton<IAgentModule, ScheduledAuditModule>();
-    services.AddSingleton<IAgentModule, ProcessMonitorModule>();
-    services.AddSingleton<IAgentModule, FileSystemMonitorModule>();
-    services.AddSingleton<IAgentModule, EventLogMonitorModule>();
-    services.AddSingleton<IAgentModule, NetworkMonitorModule>();
-    services.AddSingleton<IAgentModule, ClipboardMonitorModule>();
-
-    // Main orchestrator
-    services.AddHostedService<AgentService>();
-});
 
     var host = builder.Build();
 

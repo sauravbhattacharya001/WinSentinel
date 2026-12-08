@@ -610,7 +610,7 @@ public class FileSystemMonitorModule : IAgentModule
                               $"an executable as a document. This is a common social engineering technique. " +
                               $"Path: {evt.FullPath}",
                 AutoFixable = SafeRemoveCommand(evt.FullPath) != null,
-            FixCommand = SafeRemoveCommand(evt.FullPath)
+                FixCommand = SafeRemoveCommand(evt.FullPath)
             });
         }
     }
@@ -649,7 +649,7 @@ public class FileSystemMonitorModule : IAgentModule
                                   $"This may indicate DLL sideloading/hijacking. " +
                                   $"Path: {evt.FullPath}",
                     AutoFixable = SafeRemoveCommand(evt.FullPath) != null,
-            FixCommand = SafeRemoveCommand(evt.FullPath)
+                    FixCommand = SafeRemoveCommand(evt.FullPath)
                 });
             }
         }
@@ -696,7 +696,7 @@ public class FileSystemMonitorModule : IAgentModule
                               $"This is a strong indicator of persistence malware. " +
                               $"Path: {evt.FullPath}",
                 AutoFixable = SafeRemoveCommand(evt.FullPath) != null,
-            FixCommand = SafeRemoveCommand(evt.FullPath)
+                FixCommand = SafeRemoveCommand(evt.FullPath)
             });
         }
     }

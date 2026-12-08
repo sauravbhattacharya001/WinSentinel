@@ -15,8 +15,12 @@ public class PostureRegressionExplainerTests
             score,
             cats ?? new Dictionary<string, int>
             {
-                ["Firewall"] = 80, ["PatchHygiene"] = 80, ["Credentials"] = 80,
-                ["AttackSurface"] = 80, ["ConfigDrift"] = 80, ["Monitoring"] = 80,
+                ["Firewall"] = 80,
+                ["PatchHygiene"] = 80,
+                ["Credentials"] = 80,
+                ["AttackSurface"] = 80,
+                ["ConfigDrift"] = 80,
+                ["Monitoring"] = 80,
             },
             (findings ?? Array.Empty<FindingSummary>()).ToList());
     }
@@ -66,8 +70,12 @@ public class PostureRegressionExplainerTests
         var prev = Snap(80);
         var cur = Snap(72, cats: new Dictionary<string, int>
         {
-            ["Firewall"] = 80, ["PatchHygiene"] = 80, ["Credentials"] = 80,
-            ["AttackSurface"] = 80, ["ConfigDrift"] = 60, ["Monitoring"] = 80,
+            ["Firewall"] = 80,
+            ["PatchHygiene"] = 80,
+            ["Credentials"] = 80,
+            ["AttackSurface"] = 80,
+            ["ConfigDrift"] = 60,
+            ["Monitoring"] = 80,
         }, at: T0.AddHours(1));
         var rep = new PostureRegressionExplainer().Explain(prev, cur);
         Assert.Contains(rep.Signals, s => s.Code == "CONFIG_DRIFT_SPIKE");
@@ -111,8 +119,12 @@ public class PostureRegressionExplainerTests
         var prev = Snap(80);
         var cur = Snap(70, cats: new Dictionary<string, int>
         {
-            ["Firewall"] = 50, ["PatchHygiene"] = 80, ["Credentials"] = 80,
-            ["AttackSurface"] = 80, ["ConfigDrift"] = 80, ["Monitoring"] = 80,
+            ["Firewall"] = 50,
+            ["PatchHygiene"] = 80,
+            ["Credentials"] = 80,
+            ["AttackSurface"] = 80,
+            ["ConfigDrift"] = 80,
+            ["Monitoring"] = 80,
         }, at: T0.AddHours(1), findings: new[]
         {
             new FindingSummary("c1", "Firewall", FindingSeverity.Critical, "Rule allows ANY ANY ANY", IsNew: true),
@@ -135,8 +147,12 @@ public class PostureRegressionExplainerTests
         var prev = Snap(80);
         var cur = Snap(72, cats: new Dictionary<string, int>
         {
-            ["Firewall"] = 80, ["PatchHygiene"] = 80, ["Credentials"] = 80,
-            ["AttackSurface"] = 80, ["ConfigDrift"] = 80, ["Monitoring"] = 65,
+            ["Firewall"] = 80,
+            ["PatchHygiene"] = 80,
+            ["Credentials"] = 80,
+            ["AttackSurface"] = 80,
+            ["ConfigDrift"] = 80,
+            ["Monitoring"] = 65,
         }, at: T0.AddHours(1));
         var balanced = new PostureRegressionExplainer().Explain(prev, cur,
             new RegressionContext { Risk = RiskAppetite.Balanced });

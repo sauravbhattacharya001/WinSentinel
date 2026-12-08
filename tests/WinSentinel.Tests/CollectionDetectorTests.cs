@@ -24,11 +24,11 @@ public class CollectionDetectorTests
 
     private static Finding MakeFinding(string title, string desc = "",
         Severity severity = Severity.Warning) => new()
-    {
-        Title = title,
-        Description = desc,
-        Category = "Security"
-    };
+        {
+            Title = title,
+            Description = desc,
+            Category = "Security"
+        };
 
     [Fact]
     public void EmptyReport_ReturnsZeroThreatScore()

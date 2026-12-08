@@ -278,8 +278,8 @@ public sealed class InsiderThreatProfiler
     /// </summary>
     private static InsiderRiskLevel ClassifyInsiderRiskLevel(double score) =>
         score >= CriticalRiskThreshold ? InsiderRiskLevel.Critical :
-        score >= HighRiskThreshold     ? InsiderRiskLevel.High :
-        score >= MediumRiskThreshold   ? InsiderRiskLevel.Medium :
+        score >= HighRiskThreshold ? InsiderRiskLevel.High :
+        score >= MediumRiskThreshold ? InsiderRiskLevel.Medium :
                                          InsiderRiskLevel.Low;
 
     private static BehavioralBaseline ComputeBaseline(List<UserActivityEvent> activities, int historyDays)

@@ -32,18 +32,18 @@ public class MaintenanceWindowManagerTests : IDisposable
         List<string>? titlePatterns = null,
         bool recurring = false,
         int recurrenceDays = 0) => new()
-    {
-        Name = name,
-        Description = $"Test window: {name}",
-        StartUtc = DateTimeOffset.UtcNow.AddHours(hoursFromNow),
-        EndUtc = DateTimeOffset.UtcNow.AddHours(hoursFromNow + durationHours),
-        SuppressedCategories = categories,
-        SuppressedSeverities = severities,
-        SuppressedTitlePatterns = titlePatterns,
-        Recurring = recurring,
-        RecurrenceIntervalDays = recurrenceDays,
-        CreatedBy = "tester"
-    };
+        {
+            Name = name,
+            Description = $"Test window: {name}",
+            StartUtc = DateTimeOffset.UtcNow.AddHours(hoursFromNow),
+            EndUtc = DateTimeOffset.UtcNow.AddHours(hoursFromNow + durationHours),
+            SuppressedCategories = categories,
+            SuppressedSeverities = severities,
+            SuppressedTitlePatterns = titlePatterns,
+            Recurring = recurring,
+            RecurrenceIntervalDays = recurrenceDays,
+            CreatedBy = "tester"
+        };
 
     [Fact]
     public void Create_ValidRequest_ReturnsWindow()

@@ -43,23 +43,35 @@ public class SecuritySwarmIntelligenceTests : IDisposable
 
     private static Finding Crit(string title, string category, string? fixCmd = null) => new()
     {
-        Title = title, Description = $"{title} desc", Severity = Severity.Critical,
-        Category = category, FixCommand = fixCmd
+        Title = title,
+        Description = $"{title} desc",
+        Severity = Severity.Critical,
+        Category = category,
+        FixCommand = fixCmd
     };
 
     private static Finding Warn(string title, string category) => new()
     {
-        Title = title, Description = $"{title} desc", Severity = Severity.Warning, Category = category
+        Title = title,
+        Description = $"{title} desc",
+        Severity = Severity.Warning,
+        Category = category
     };
 
     private static Finding Info(string title, string category) => new()
     {
-        Title = title, Description = $"{title} desc", Severity = Severity.Info, Category = category
+        Title = title,
+        Description = $"{title} desc",
+        Severity = Severity.Info,
+        Category = category
     };
 
     private static Finding Pass(string title, string category) => new()
     {
-        Title = title, Description = $"{title} desc", Severity = Severity.Pass, Category = category
+        Title = title,
+        Description = $"{title} desc",
+        Severity = Severity.Pass,
+        Category = category
     };
 
     // ── Analyze: basic structure ─────────────────────────────────────

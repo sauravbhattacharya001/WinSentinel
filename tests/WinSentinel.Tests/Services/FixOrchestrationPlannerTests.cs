@@ -9,14 +9,14 @@ public class FixOrchestrationPlannerTests
 
     private static Finding F(string title, string category, Severity sev,
         string? fix = null, string? rem = null) => new()
-    {
-        Title = title,
-        Description = title,
-        Category = category,
-        Severity = sev,
-        FixCommand = fix,
-        Remediation = rem,
-    };
+        {
+            Title = title,
+            Description = title,
+            Category = category,
+            Severity = sev,
+            FixCommand = fix,
+            Remediation = rem,
+        };
 
     private static SecurityReport Report(params Finding[] findings)
     {

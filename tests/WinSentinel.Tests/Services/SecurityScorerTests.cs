@@ -110,7 +110,8 @@ public class SecurityScorerTests
         var report = new SecurityReport();
         report.Results.Add(new AuditResult
         {
-            ModuleName = "M1", Category = "C1",
+            ModuleName = "M1",
+            Category = "C1",
             Findings =
             {
                 Finding.Critical("C1", "D", "C"),
@@ -119,7 +120,8 @@ public class SecurityScorerTests
         });
         report.Results.Add(new AuditResult
         {
-            ModuleName = "M2", Category = "C2",
+            ModuleName = "M2",
+            Category = "C2",
             Findings =
             {
                 Finding.Info("I1", "D", "C"),
@@ -148,7 +150,8 @@ public class SecurityScorerTests
     {
         var result = new AuditResult
         {
-            ModuleName = "Test", Category = "Test",
+            ModuleName = "Test",
+            Category = "Test",
             Findings =
             {
                 Finding.Info("I1", "D", "C"),
@@ -164,7 +167,8 @@ public class SecurityScorerTests
     {
         var result = new AuditResult
         {
-            ModuleName = "Test", Category = "Test",
+            ModuleName = "Test",
+            Category = "Test",
             Findings =
             {
                 Finding.Pass("P1", "D", "C"),
@@ -189,7 +193,8 @@ public class SecurityScorerTests
     {
         var result = new AuditResult
         {
-            ModuleName = "Test", Category = "Test",
+            ModuleName = "Test",
+            Category = "Test",
             Findings =
             {
                 Finding.Critical("C1", "D", "C"),  // -20
@@ -217,7 +222,8 @@ public class SecurityScorerTests
     {
         var result = new AuditResult
         {
-            ModuleName = "Test", Category = "Test",
+            ModuleName = "Test",
+            Category = "Test",
             Findings = { Finding.Warning("W1", "D", "C") }
         };
         Assert.Equal(95, SecurityScorer.CalculateCategoryScore(result));
@@ -228,7 +234,8 @@ public class SecurityScorerTests
     {
         var result = new AuditResult
         {
-            ModuleName = "Test", Category = "Test",
+            ModuleName = "Test",
+            Category = "Test",
             Findings = { Finding.Critical("C1", "D", "C") }
         };
         Assert.Equal(80, SecurityScorer.CalculateCategoryScore(result));
@@ -251,7 +258,8 @@ public class SecurityScorerTests
     {
         var result = new AuditResult
         {
-            ModuleName = "Test", Category = "Test",
+            ModuleName = "Test",
+            Category = "Test",
             Findings =
             {
                 Finding.Critical("C1", "D", "C"),
@@ -290,18 +298,21 @@ public class SecurityScorerTests
         // Module 1: 1 critical → score 80
         report.Results.Add(new AuditResult
         {
-            ModuleName = "Mod1", Category = "Cat1",
+            ModuleName = "Mod1",
+            Category = "Cat1",
             Findings = { Finding.Critical("C1", "D", "C") }
         });
         // Module 2: 0 findings → score 100
         report.Results.Add(new AuditResult
         {
-            ModuleName = "Mod2", Category = "Cat2"
+            ModuleName = "Mod2",
+            Category = "Cat2"
         });
         // Module 3: 2 warnings → score 90
         report.Results.Add(new AuditResult
         {
-            ModuleName = "Mod3", Category = "Cat3",
+            ModuleName = "Mod3",
+            Category = "Cat3",
             Findings = {
                 Finding.Warning("W1", "D", "C"),
                 Finding.Warning("W2", "D", "C"),
@@ -318,18 +329,21 @@ public class SecurityScorerTests
         // Module 1: score 100
         report.Results.Add(new AuditResult
         {
-            ModuleName = "M1", Category = "C1",
+            ModuleName = "M1",
+            Category = "C1",
         });
         // Module 2: score 95
         report.Results.Add(new AuditResult
         {
-            ModuleName = "M2", Category = "C2",
+            ModuleName = "M2",
+            Category = "C2",
             Findings = { Finding.Warning("W1", "D", "C") }
         });
         // Module 3: score 95
         report.Results.Add(new AuditResult
         {
-            ModuleName = "M3", Category = "C3",
+            ModuleName = "M3",
+            Category = "C3",
             Findings = { Finding.Warning("W1", "D", "C") }
         });
         // Average: (100 + 95 + 95) / 3 = 96.666... → rounds to 97
@@ -344,7 +358,8 @@ public class SecurityScorerTests
         {
             var result = new AuditResult
             {
-                ModuleName = $"Mod{m}", Category = $"Cat{m}"
+                ModuleName = $"Mod{m}",
+                Category = $"Cat{m}"
             };
             for (int i = 0; i < 6; i++)
                 result.Findings.Add(Finding.Critical($"C{i}", "D", "C"));
@@ -359,7 +374,8 @@ public class SecurityScorerTests
         var report = new SecurityReport();
         var result = new AuditResult
         {
-            ModuleName = "M1", Category = "C1",
+            ModuleName = "M1",
+            Category = "C1",
             Findings =
             {
                 Finding.Warning("W1", "D", "C"),

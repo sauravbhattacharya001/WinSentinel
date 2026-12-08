@@ -341,10 +341,10 @@ public class AgentJournal
             switch (e.Severity)
             {
                 case ThreatSeverity.Critical: critical++; break;
-                case ThreatSeverity.High:     high++;     break;
-                case ThreatSeverity.Medium:   medium++;   break;
+                case ThreatSeverity.High: high++; break;
+                case ThreatSeverity.Medium: medium++; break;
                 case ThreatSeverity.Low:
-                case ThreatSeverity.Info:     low++;      break;
+                case ThreatSeverity.Info: low++; break;
             }
 
             if (!string.IsNullOrEmpty(e.Source))

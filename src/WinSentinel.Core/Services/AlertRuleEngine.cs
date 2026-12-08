@@ -536,7 +536,11 @@ public class AlertRuleEngine
 
     private static readonly Dictionary<string, int> s_gradeRank = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["A"] = 5, ["B"] = 4, ["C"] = 3, ["D"] = 2, ["F"] = 1,
+        ["A"] = 5,
+        ["B"] = 4,
+        ["C"] = 3,
+        ["D"] = 2,
+        ["F"] = 1,
     };
 
     private static AlertResult? EvalGrade(AlertRule rule, SecurityReport report)

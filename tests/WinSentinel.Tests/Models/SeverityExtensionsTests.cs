@@ -65,8 +65,8 @@ public class SeverityExtensionsTests
     {
         // Critical must outweigh Warning must outweigh Info must outweigh Pass.
         Assert.True(Severity.Critical.RiskWeight() > Severity.Warning.RiskWeight());
-        Assert.True(Severity.Warning.RiskWeight()  > Severity.Info.RiskWeight());
-        Assert.True(Severity.Info.RiskWeight()     > Severity.Pass.RiskWeight());
+        Assert.True(Severity.Warning.RiskWeight() > Severity.Info.RiskWeight());
+        Assert.True(Severity.Info.RiskWeight() > Severity.Pass.RiskWeight());
     }
 
     [Theory]

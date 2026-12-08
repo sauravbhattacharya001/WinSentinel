@@ -24,13 +24,13 @@ public class InsiderThreatProfilerTests
 
     private static Finding MakeFinding(string title, string desc, string category,
         Severity severity = Severity.Warning) => new()
-    {
-        Title = title,
-        Description = desc,
-        Category = category,
-        Severity = severity,
-        Timestamp = DateTimeOffset.UtcNow.AddHours(-2)
-    };
+        {
+            Title = title,
+            Description = desc,
+            Category = category,
+            Severity = severity,
+            Timestamp = DateTimeOffset.UtcNow.AddHours(-2)
+        };
 
     [Fact]
     public void Profile_EmptyReport_ReturnsCleanPosture()

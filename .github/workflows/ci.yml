@@ -56,15 +56,12 @@ jobs:
 
     - name: Check formatting
       run: dotnet format --verify-no-changes --verbosity diagnostic
-      continue-on-error: true
 
     - name: Check style violations
       run: dotnet format style --verify-no-changes --verbosity diagnostic
-      continue-on-error: true
 
     - name: Check analyzer warnings
       run: dotnet format analyzers --verify-no-changes --severity warn --verbosity diagnostic
-      continue-on-error: true
 
   # ─────────────────────────────────────────────
   # Build & Test with coverage
@@ -118,7 +115,6 @@ jobs:
         --collect:"XPlat Code Coverage"
         --settings tests/WinSentinel.Tests/coverlet.runsettings
         --results-directory TestResults
-      continue-on-error: true
 
     - name: Upload test results
       uses: actions/upload-artifact@v7

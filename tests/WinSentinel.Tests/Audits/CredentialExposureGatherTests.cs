@@ -759,8 +759,11 @@ public class CredentialExposureGatherTests : IDisposable
         var state = new CredentialState();
         state.BrowserStores.Add(new BrowserCredentialStore
         {
-            BrowserName = "Chrome", ProfilePath = @"C:\x", LoginDataExists = true,
-            StoredPasswordCount = -1, MasterPasswordEnabled = false
+            BrowserName = "Chrome",
+            ProfilePath = @"C:\x",
+            LoginDataExists = true,
+            StoredPasswordCount = -1,
+            MasterPasswordEnabled = false
         });
 
         var result = MakeResult();
@@ -776,8 +779,11 @@ public class CredentialExposureGatherTests : IDisposable
         var state = new CredentialState();
         state.BrowserStores.Add(new BrowserCredentialStore
         {
-            BrowserName = "Firefox", ProfilePath = @"C:\x", LoginDataExists = true,
-            StoredPasswordCount = 3, MasterPasswordEnabled = null
+            BrowserName = "Firefox",
+            ProfilePath = @"C:\x",
+            LoginDataExists = true,
+            StoredPasswordCount = 3,
+            MasterPasswordEnabled = null
         });
 
         var result = MakeResult();
@@ -829,8 +835,10 @@ public class CredentialExposureGatherTests : IDisposable
         var state = new CredentialState();
         state.BrowserStores.Add(new BrowserCredentialStore
         {
-            BrowserName = "Chrome", LoginDataExists = true,
-            StoredPasswordCount = -1, MasterPasswordEnabled = false
+            BrowserName = "Chrome",
+            LoginDataExists = true,
+            StoredPasswordCount = -1,
+            MasterPasswordEnabled = false
         });
 
         var report = CredentialExposureAudit.GenerateReport(state);

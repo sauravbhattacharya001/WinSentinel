@@ -69,10 +69,10 @@ public class ShadowItDetectorServiceTests
     public void Detect_CategoryBreakdownHasAllFourKeysWithCorrectCounts()
     {
         var r = RunDetect();
-        Assert.Equal(r.UnknownServices.Count,             r.CategoryBreakdown["Unknown Services"]);
-        Assert.Equal(r.SuspiciousListeningPorts.Count,    r.CategoryBreakdown["Suspicious Ports"]);
+        Assert.Equal(r.UnknownServices.Count, r.CategoryBreakdown["Unknown Services"]);
+        Assert.Equal(r.SuspiciousListeningPorts.Count, r.CategoryBreakdown["Suspicious Ports"]);
         Assert.Equal(r.UnauthorizedStartupPrograms.Count, r.CategoryBreakdown["Unauthorized Startup"]);
-        Assert.Equal(r.ShadowScheduledTasks.Count,        r.CategoryBreakdown["Shadow Tasks"]);
+        Assert.Equal(r.ShadowScheduledTasks.Count, r.CategoryBreakdown["Shadow Tasks"]);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class ShadowItDetectorServiceTests
         // The "low footprint" advice and the AppLocker advice are
         // mutually exclusive by construction (riskScore > 50 vs <= 20).
         var r = RunDetect();
-        bool hasLow  = r.Recommendations.Any(m => m.Contains("Low shadow IT footprint"));
+        bool hasLow = r.Recommendations.Any(m => m.Contains("Low shadow IT footprint"));
         bool hasHigh = r.Recommendations.Any(m => m.Contains("AppLocker") || m.Contains("WDAC"));
         Assert.False(hasLow && hasHigh,
             "Recommendation set should not advertise both 'low footprint' and 'apply application whitelisting'.");
@@ -126,7 +126,7 @@ public class ShadowItDetectorServiceTests
     {
         var before = DateTime.UtcNow.AddSeconds(-5);
         var r = RunDetect();
-        var after  = DateTime.UtcNow.AddSeconds(5);
+        var after = DateTime.UtcNow.AddSeconds(5);
         Assert.InRange(r.ScanTimestamp, before, after);
         Assert.Equal(DateTimeKind.Utc, r.ScanTimestamp.Kind);
     }
@@ -135,10 +135,10 @@ public class ShadowItDetectorServiceTests
     public void Detect_EveryFindingHasARiskLevel()
     {
         var r = RunDetect();
-        Assert.All(r.UnknownServices,             s => Assert.False(string.IsNullOrEmpty(s.RiskLevel)));
-        Assert.All(r.SuspiciousListeningPorts,    p => Assert.False(string.IsNullOrEmpty(p.RiskLevel)));
+        Assert.All(r.UnknownServices, s => Assert.False(string.IsNullOrEmpty(s.RiskLevel)));
+        Assert.All(r.SuspiciousListeningPorts, p => Assert.False(string.IsNullOrEmpty(p.RiskLevel)));
         Assert.All(r.UnauthorizedStartupPrograms, s => Assert.False(string.IsNullOrEmpty(s.RiskLevel)));
-        Assert.All(r.ShadowScheduledTasks,        t => Assert.False(string.IsNullOrEmpty(t.RiskLevel)));
+        Assert.All(r.ShadowScheduledTasks, t => Assert.False(string.IsNullOrEmpty(t.RiskLevel)));
     }
 
     [Fact]
@@ -160,10 +160,10 @@ public class ShadowItDetectorServiceTests
         // counts and overall score. Guards against future state leakage.
         var a = RunDetect();
         var b = RunDetect();
-        Assert.Equal(a.TotalFindings,     b.TotalFindings);
-        Assert.Equal(a.HighRiskCount,     b.HighRiskCount);
-        Assert.Equal(a.MediumRiskCount,   b.MediumRiskCount);
-        Assert.Equal(a.LowRiskCount,      b.LowRiskCount);
-        Assert.Equal(a.OverallRiskScore,  b.OverallRiskScore);
+        Assert.Equal(a.TotalFindings, b.TotalFindings);
+        Assert.Equal(a.HighRiskCount, b.HighRiskCount);
+        Assert.Equal(a.MediumRiskCount, b.MediumRiskCount);
+        Assert.Equal(a.LowRiskCount, b.LowRiskCount);
+        Assert.Equal(a.OverallRiskScore, b.OverallRiskScore);
     }
 }

@@ -1,0 +1,31 @@
+{
+  "stryker-config": {
+    "solution": "WinSentinel.sln",
+    "project": "src/WinSentinel.Core/WinSentinel.Core.csproj",
+    "test-projects": [
+      "tests/WinSentinel.Tests/WinSentinel.Tests.csproj"
+    ],
+    "mutate": [
+      "Services/AuditEngine.cs",
+      "Services/StartupManager.cs",
+      "Services/SecurityScorer.cs",
+      "Audits/CertificateAudit.cs",
+      "Models/Finding.cs",
+      "Models/AuditResult.cs"
+    ],
+    "coverage-analysis": "perTest",
+    "ignore-mutations": [
+      "string"
+    ],
+    "concurrency": 4,
+    "reporters": [
+      "html",
+      "json"
+    ],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 50
+    }
+  }
+}

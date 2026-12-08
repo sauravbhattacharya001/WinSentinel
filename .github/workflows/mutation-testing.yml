@@ -1,0 +1,61 @@
+# Stryker.NET mutation testing over the phase-1 slice (the false-result
+# family: AuditEngine, StartupManager, SecurityScorer, CertificateAudit,
+# Finding, AuditResult). Uploads the JSON report for the weekly
+# quality-score eval. Reporting job only — never a merge gate.
+name: Mutation Testing
+
+on:
+  schedule:
+    # Mondays 18:00 UTC (~10:00 PT), after the Monday builder run.
+    - cron: "0 18 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  mutate-core-slice:
+    name: Mutate Core Slice (phase 1)
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Stryker.NET
+        run: dotnet tool install -g dotnet-stryker
+
+      - name: Baseline - suite must be green at the log level
+        # A mutation score only counts against a green baseline suite.
+        # Assert from the test summary, not the job conclusion.
+        shell: pwsh
+        run: |
+          dotnet test tests/WinSentinel.Tests/WinSentinel.Tests.csproj `
+            -c Release -p:Platform=x64 --verbosity normal 2>&1 |
+            Tee-Object -FilePath baseline-test.log
+          if ((Select-String -Path baseline-test.log -Pattern 'Failed:\s*[1-9]') -or
+              -not (Select-String -Path baseline-test.log -Pattern 'Passed:\s*[0-9]+')) {
+            Write-Error 'Baseline suite is not green - mutation run is meaningless.'
+            exit 1
+          }
+
+      - name: Run Stryker (phase-1 slice)
+        run: dotnet stryker --config-file stryker-config.json
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report-${{ github.sha }}
+          path: StrykerOutput/**/mutation-report.json
+          retention-days: 90
+          if-no-files-found: warn

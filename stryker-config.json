@@ -1,9 +1,7 @@
 {
   "stryker-config": {
+    "solution": "WinSentinel.sln",
     "project": "src/WinSentinel.Core/WinSentinel.Core.csproj",
-    "test-projects": [
-      "tests/WinSentinel.Tests/WinSentinel.Tests.csproj"
-    ],
     "mutate": [
       "Services/AuditEngine.cs",
       "Services/StartupManager.cs",

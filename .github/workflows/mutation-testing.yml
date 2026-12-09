@@ -7,7 +7,7 @@ name: Mutation Testing
 on:
   schedule:
     # Mondays 18:00 UTC (~10:00 PT), after the Monday builder run.
-    - cron: "0 18 * * 1"
+    - cron: "0 16 * * 1"
   workflow_dispatch:
 
 permissions:

@@ -4,10 +4,9 @@
 # quality-score eval. Reporting job only — never a merge gate.
 name: Mutation Testing
 
+# Dispatch-only: the Monday builder chain triggers this after CI is
+# green on the final SHA (pure chain, Shubho 2026-12-08). No schedule.
 on:
-  schedule:
-    # Mondays 18:00 UTC (~10:00 PT), after the Monday builder run.
-    - cron: "0 16 * * 1"
   workflow_dispatch:
 
 permissions:

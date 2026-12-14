@@ -36,11 +36,14 @@ public class WhatIfSimulatorTests
     // ── SimulateFixAll ───────────────────────────────────────────────
 
     [Fact]
-    public void SimulateFixAll_EmptyReport_Returns100()
+    public void SimulateFixAll_EmptyReport_StaysZero()
     {
+        // Fail-closed scoring: fixing every finding in a report
+        // that checked nothing does not make it perfect.
         var report = MakeReport();
         var result = _simulator.SimulateFixAll(report);
-        Assert.Equal(100, result.ProjectedScore);
+        Assert.Equal(0, result.CurrentScore);
+        Assert.Equal(0, result.ProjectedScore);
         Assert.Equal(0, result.ScoreDelta);
     }
 

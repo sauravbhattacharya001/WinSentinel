@@ -182,7 +182,7 @@ public static class StartupManager
     /// actually resulted. The registry is the truth: a failed apply
     /// leaves the previous state in place, and a success claim is only
     /// believed when the registry agrees with it — the same read-back
-    /// rule <see cref="Register(string)"/> and <see cref="Unregister"/>
+    /// rule <see cref="Register(string)"/> and <see cref="Unregister()"/>
     /// already apply to their own writes. Callers must persist and display
     /// <see cref="StartupToggleOutcome.IsRegistered"/>, never the state
     /// that was merely requested.

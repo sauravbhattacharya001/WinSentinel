@@ -178,7 +178,7 @@ jobs:
 
     - name: Post coverage comment on PR
       if: always() && github.event_name == 'pull_request'
-      uses: marocchino/sticky-pull-request-comment@v3
+      uses: marocchino/sticky-pull-request-comment@v4
       with:
         header: coverage-gate
         path: CoverageGate/pr-comment.md

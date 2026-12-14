@@ -50,13 +50,17 @@ public class AuditResult
 
     /// <summary>
     /// The highest severity across all findings, or <see cref="Severity.Pass"/> if none.
+    /// A failed module (<see cref="Success"/> is false) never reads as
+    /// Pass: it checked nothing, so its floor is
+    /// <see cref="Severity.Warning"/> — the same fail-closed rule the
+    /// scorer applies. Critical findings still win over the floor.
     /// </summary>
     public Severity OverallSeverity
     {
         get
         {
             if (CriticalCount > 0) return Severity.Critical;
-            if (WarningCount > 0) return Severity.Warning;
+            if (!Success || WarningCount > 0) return Severity.Warning;
             if (InfoCount > 0) return Severity.Info;
             return Severity.Pass;
         }

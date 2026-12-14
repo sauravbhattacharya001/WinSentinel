@@ -129,6 +129,35 @@ public class AuditResultTests
     }
 
     [Fact]
+    public void OverallSeverity_FailedModule_IsWarningNeverPass()
+    {
+        // A module that failed to run checked nothing; its empty
+        // findings list must not read as an all-clear.
+        var result = new AuditResult
+        {
+            ModuleName = "Test",
+            Category = "Test",
+            Success = false,
+            Error = "boom",
+        };
+        Assert.Equal(Severity.Warning, result.OverallSeverity);
+    }
+
+    [Fact]
+    public void OverallSeverity_FailedModuleWithCritical_StaysCritical()
+    {
+        var result = new AuditResult
+        {
+            ModuleName = "Test",
+            Category = "Test",
+            Success = false,
+            Error = "boom",
+        };
+        result.Findings.Add(Finding.Critical("C1", "Desc", "Cat"));
+        Assert.Equal(Severity.Critical, result.OverallSeverity);
+    }
+
+    [Fact]
     public void Duration_CalculatedFromStartAndEnd()
     {
         var start = DateTimeOffset.UtcNow;

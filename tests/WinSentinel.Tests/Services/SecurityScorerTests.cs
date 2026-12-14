@@ -10,10 +10,64 @@ namespace WinSentinel.Tests.Services;
 public class SecurityScorerTests
 {
     [Fact]
-    public void CalculateScore_PerfectWithNoResults()
+    public void CalculateScore_ZeroWithNoResults()
+    {
+        // Fail-closed: a report that checked nothing is not a
+        // perfect score. (This pinned 100 before the fix.)
+        var report = new SecurityReport();
+        Assert.Equal(0, SecurityScorer.CalculateScore(report));
+    }
+
+    [Fact]
+    public void CalculateCategoryScore_FailedModule_ScoresZero()
+    {
+        // A module that threw produced no findings because it never
+        // checked — that must not read as a perfect pass.
+        var result = new AuditResult
+        {
+            ModuleName = "Broken",
+            Category = "Test",
+            Success = false,
+            Error = "WMI unavailable",
+        };
+
+        Assert.Equal(0, SecurityScorer.CalculateCategoryScore(result));
+        Assert.Equal(0, result.Score);
+    }
+
+    [Fact]
+    public void CalculateScore_AllModulesFailed_ScoresZeroNotPerfect()
     {
         var report = new SecurityReport();
-        Assert.Equal(100, SecurityScorer.CalculateScore(report));
+        report.Results.Add(new AuditResult
+        {
+            ModuleName = "Broken1", Category = "Test", Success = false, Error = "boom",
+        });
+        report.Results.Add(new AuditResult
+        {
+            ModuleName = "Broken2", Category = "Test", Success = false, Error = "boom",
+        });
+
+        Assert.Equal(0, SecurityScorer.CalculateScore(report));
+        Assert.Equal("F", SecurityScorer.GetGrade(SecurityScorer.CalculateScore(report)));
+    }
+
+    [Fact]
+    public void CalculateScore_OnePassOneFailed_AveragesFailedAsZero()
+    {
+        var report = new SecurityReport();
+        report.Results.Add(new AuditResult
+        {
+            ModuleName = "Good",
+            Category = "Test",
+            Findings = { Finding.Pass("P1", "D", "C") },
+        });
+        report.Results.Add(new AuditResult
+        {
+            ModuleName = "Broken", Category = "Test", Success = false, Error = "boom",
+        });
+
+        Assert.Equal(50, SecurityScorer.CalculateScore(report));
     }
 
     [Fact]

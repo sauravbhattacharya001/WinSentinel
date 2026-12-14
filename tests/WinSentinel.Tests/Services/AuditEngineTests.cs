@@ -255,6 +255,8 @@ public class AuditEngineTests
 
         Assert.Empty(report.Results);
         Assert.Equal(0, report.TotalFindings);
+        // Nothing checked is not a perfect score.
+        Assert.Equal(0, report.SecurityScore);
         Assert.True(report.GeneratedAt > DateTimeOffset.MinValue);
     }
 
@@ -268,6 +270,23 @@ public class AuditEngineTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => engine.RunFullAuditAsync(cancellationToken: cts.Token));
+    }
+
+    [Fact]
+    public async Task RunFullAuditAsync_CancelledMidRun_ThrowsInsteadOfSavingReport()
+    {
+        // Cancelling while a module is in flight must surface as
+        // cancellation — not be swallowed into a Success=false
+        // result inside a completed, scored, history-saved report.
+        var module = new MockBlockingAudit();
+        var engine = new AuditEngine(new IAuditModule[] { module });
+        using var cts = new CancellationTokenSource();
+
+        var run = engine.RunFullAuditAsync(cancellationToken: cts.Token);
+        await module.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
     }
 
     [Fact]
@@ -333,6 +352,9 @@ public class AuditEngineTests
         var result = report.Results.Single();
         Assert.False(result.Success);
         Assert.Contains("Simulated audit failure", result.Error);
+        // A scan whose only module failed must not score as perfect.
+        Assert.Equal(0, report.SecurityScore);
+        Assert.Equal(Severity.Warning, result.OverallSeverity);
     }
 
     [Fact]
@@ -498,6 +520,22 @@ public class AuditEngineTests
             await Task.Delay(pollMs);
         }
         return condition();
+    }
+
+    private class MockBlockingAudit : IAuditModule
+    {
+        public string Name => "Mock Blocking";
+        public string Category => "MockBlocking";
+        public string Description => "Blocks until cancelled";
+        public TaskCompletionSource Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<AuditResult> RunAuditAsync(CancellationToken ct = default)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new InvalidOperationException("unreachable: delay only ends via cancellation");
+        }
     }
 
     private class MockSlowAudit : IAuditModule

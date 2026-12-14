@@ -129,6 +129,16 @@ public class AuditEngine
                 progress?.Report((module.Name, index + 1, _modules.Count));
                 return result;
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The caller cancelled the scan: that is not a module
+                // failure and must not be converted into a completed
+                // report that gets scored and saved to history. A
+                // module throwing OperationCanceledException without
+                // the token being cancelled still falls through to
+                // the ordinary failure result below.
+                throw;
+            }
             catch (Exception ex)
             {
                 progress?.Report((module.Name, index + 1, _modules.Count));

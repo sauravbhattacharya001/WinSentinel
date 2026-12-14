@@ -115,10 +115,11 @@ public class SecurityScorerTests
     // ── CalculateScore (overall) ──────────────────────────────────
 
     [Fact]
-    public void OverallScore_EmptyReport_Returns100()
+    public void OverallScore_EmptyReport_Returns0()
     {
+        // Fail-closed: nothing checked is not a perfect score.
         var report = MakeReport();
-        Assert.Equal(100, SecurityScorer.CalculateScore(report));
+        Assert.Equal(0, SecurityScorer.CalculateScore(report));
     }
 
     [Fact]

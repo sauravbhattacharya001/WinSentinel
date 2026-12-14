@@ -41,11 +41,17 @@ public class SecurityScorerTests
         var report = new SecurityReport();
         report.Results.Add(new AuditResult
         {
-            ModuleName = "Broken1", Category = "Test", Success = false, Error = "boom",
+            ModuleName = "Broken1",
+            Category = "Test",
+            Success = false,
+            Error = "boom",
         });
         report.Results.Add(new AuditResult
         {
-            ModuleName = "Broken2", Category = "Test", Success = false, Error = "boom",
+            ModuleName = "Broken2",
+            Category = "Test",
+            Success = false,
+            Error = "boom",
         });
 
         Assert.Equal(0, SecurityScorer.CalculateScore(report));
@@ -64,7 +70,10 @@ public class SecurityScorerTests
         });
         report.Results.Add(new AuditResult
         {
-            ModuleName = "Broken", Category = "Test", Success = false, Error = "boom",
+            ModuleName = "Broken",
+            Category = "Test",
+            Success = false,
+            Error = "boom",
         });
 
         Assert.Equal(50, SecurityScorer.CalculateScore(report));

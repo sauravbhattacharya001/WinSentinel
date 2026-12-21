@@ -746,7 +746,7 @@ public class CertificateAuditTests
         var leafRequest = new CertificateRequest(
             "CN=leaf.example.com", leafRsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var leafCert = leafRequest.Create(
-            caCert, new byte[] { 1, 2, 3, 4 }, now.AddDays(-1), now.AddDays(90));
+            caCert, now.AddDays(-1), now.AddDays(90), new byte[] { 1, 2, 3, 4 });
 
         var info = _audit.ExtractCertInfo(leafCert, "Personal (Current User)", StoreName.My);
 

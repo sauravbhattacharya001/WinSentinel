@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using WinSentinel.Core.Audits;
 using WinSentinel.Core.Models;
@@ -597,5 +598,352 @@ public class CertificateAuditTests
     public void IsStoreNotFound_NonCryptoException_False()
     {
         Assert.False(CertificateAudit.IsStoreNotFound(new InvalidOperationException("nope")));
+    }
+
+    // ─── ExtractCertInfo with real certificates ────────────────
+    // ExtractCertInfo previously had zero direct tests: every test above
+    // hand-builds CertificateInfo, so extraction itself (key size,
+    // self-signed detection, expiry flags, validity instants) was
+    // unverified. These use real self-signed/CA-issued certificates.
+
+    private static X509Certificate2 CreateSelfSignedRsaCert(
+        string subject, int keySize, DateTimeOffset notBefore, DateTimeOffset notAfter)
+    {
+        using var rsa = RSA.Create(keySize);
+        var request = new CertificateRequest(
+            subject, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return request.CreateSelfSigned(notBefore, notAfter);
+    }
+
+    [Fact]
+    public void ExtractCertInfo_RsaSelfSigned_ExtractsAllFields()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var cert = CreateSelfSignedRsaCert(
+            "CN=extract.example.com", 2048, now.AddDays(-1), now.AddDays(90));
+
+        var info = _audit.ExtractCertInfo(cert, "Personal (Current User)", StoreName.My);
+
+        Assert.Equal(cert.Subject, info.Subject);
+        Assert.Equal(cert.Issuer, info.Issuer);
+        Assert.Equal(cert.Thumbprint, info.Thumbprint);
+        Assert.True(info.IsSelfSigned);
+        Assert.Equal("Personal (Current User)", info.StoreLabel);
+        Assert.Equal(StoreName.My, info.StoreName);
+        Assert.Equal(2048, info.KeySize);
+        Assert.Contains("RSA", info.KeyAlgorithm);
+        Assert.False(info.KeyUnreadable);
+        Assert.Equal("1.2.840.113549.1.1.11", info.SignatureAlgorithmOid); // sha256WithRSAEncryption
+        Assert.False(CertificateAudit.IsWeakAlgorithm(info.SignatureAlgorithm));
+        Assert.False(info.IsExpired);
+        Assert.False(info.IsNotYetValid);
+        Assert.InRange(info.DaysUntilExpiry, 89, 90);
+        // Validity instants must round-trip to the requested UTC times
+        // (certificate encoding keeps second precision).
+        Assert.True(Math.Abs((info.NotAfter - now.AddDays(90)).TotalSeconds) < 2);
+        Assert.True(Math.Abs((info.NotBefore - now.AddDays(-1)).TotalSeconds) < 2);
+        Assert.Equal(cert.NotAfter.ToUniversalTime(), info.NotAfter.UtcDateTime);
+        Assert.Equal(cert.NotBefore.ToUniversalTime(), info.NotBefore.UtcDateTime);
+    }
+
+    [Fact]
+    public void ExtractCertInfo_EcdsaSelfSigned_KeySizeAndNoWeakKeyFinding()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=ecdsa.example.com", ecdsa, HashAlgorithmName.SHA256);
+        using var cert = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(90));
+
+        var info = _audit.ExtractCertInfo(cert, "Personal (Current User)", StoreName.My);
+
+        Assert.Equal(256, info.KeySize);
+        Assert.NotEqual("Unknown", info.KeyAlgorithm);
+        Assert.DoesNotContain("RSA", info.KeyAlgorithm);
+        Assert.False(info.KeyUnreadable);
+        Assert.Equal("1.2.840.10045.4.3.2", info.SignatureAlgorithmOid); // ecdsa-with-SHA256
+
+        // A 256-bit EC key is strong; it must not trip the RSA minimum.
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { info }, result);
+        Assert.DoesNotContain(result.Findings, f => f.Title.Contains("Weak RSA key"));
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No weak cryptographic"));
+    }
+
+    [Fact]
+    public void ExtractCertInfo_SmallRsaKey_AnalyzeFlagsWeakKey()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var cert = CreateSelfSignedRsaCert(
+            "CN=small.example.com", 1024, now.AddDays(-1), now.AddDays(90));
+
+        var info = _audit.ExtractCertInfo(cert, "Personal (Current User)", StoreName.My);
+
+        Assert.Equal(1024, info.KeySize);
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { info }, result);
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Warning && f.Title.Contains("Weak RSA key (1024 bits)"));
+    }
+
+    [Fact]
+    public void ExtractCertInfo_ExpiredCert_FlagsExpiredWithNegativeDays()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var cert = CreateSelfSignedRsaCert(
+            "CN=expired.example.com", 2048, now.AddDays(-30), now.AddDays(-1).AddHours(-12));
+
+        var info = _audit.ExtractCertInfo(cert, "Personal (Current User)", StoreName.My);
+
+        Assert.True(info.IsExpired);
+        Assert.False(info.IsNotYetValid);
+        Assert.Equal(-1, info.DaysUntilExpiry);
+
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { info }, result);
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Critical && f.Title.Contains("Expired certificate"));
+    }
+
+    [Fact]
+    public void ExtractCertInfo_NotYetValidCert_FlagsNotYetValid()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var cert = CreateSelfSignedRsaCert(
+            "CN=future.example.com", 2048, now.AddDays(2), now.AddDays(90));
+
+        var info = _audit.ExtractCertInfo(cert, "Personal (Current User)", StoreName.My);
+
+        Assert.True(info.IsNotYetValid);
+        Assert.False(info.IsExpired);
+    }
+
+    [Fact]
+    public void ExtractCertInfo_ExpiringInFiveDays_DaysUntilExpiryIsFive()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var cert = CreateSelfSignedRsaCert(
+            "CN=soon.example.com", 2048, now.AddDays(-1), now.AddDays(5).AddHours(12));
+
+        var info = _audit.ExtractCertInfo(cert, "Personal (Current User)", StoreName.My);
+
+        Assert.Equal(5, info.DaysUntilExpiry);
+        Assert.False(info.IsExpired);
+    }
+
+    [Fact]
+    public void ExtractCertInfo_CaIssuedCert_NotSelfSigned()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using var caRsa = RSA.Create(2048);
+        var caRequest = new CertificateRequest(
+            "CN=Test CA", caRsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        caRequest.CertificateExtensions.Add(
+            new X509BasicConstraintsExtension(true, false, 0, true));
+        using var caCert = caRequest.CreateSelfSigned(now.AddDays(-1), now.AddDays(365));
+
+        using var leafRsa = RSA.Create(2048);
+        var leafRequest = new CertificateRequest(
+            "CN=leaf.example.com", leafRsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var leafCert = leafRequest.Create(
+            caCert, new byte[] { 1, 2, 3, 4 }, now.AddDays(-1), now.AddDays(90));
+
+        var info = _audit.ExtractCertInfo(leafCert, "Personal (Current User)", StoreName.My);
+
+        Assert.False(info.IsSelfSigned);
+        Assert.Contains("Test CA", info.Issuer);
+        Assert.Contains("leaf.example.com", info.Subject);
+    }
+
+    // ─── Validity-time conversion (UTC mislabel regression) ────
+    // X509Certificate2 validity times are local wall clock. Labeling
+    // them with a zero offset shifted the instant by the host offset.
+    // CI runs in UTC, where that bug is invisible, so the conversion
+    // takes the zone explicitly and is pinned here with fixed zones.
+
+    [Fact]
+    public void FromCertificateLocalTime_NegativeOffset_ShiftsUtcForward()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone(
+            "TestUTC-8", TimeSpan.FromHours(-8), "TestUTC-8", "TestUTC-8");
+
+        var converted = CertificateAudit.FromCertificateLocalTime(
+            new DateTime(2026, 12, 21, 12, 0, 0), zone);
+
+        Assert.Equal(TimeSpan.FromHours(-8), converted.Offset);
+        Assert.Equal(
+            new DateTime(2026, 12, 21, 20, 0, 0, DateTimeKind.Utc), converted.UtcDateTime);
+    }
+
+    [Fact]
+    public void FromCertificateLocalTime_PositiveOffset_CrossesDateBackwards()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone(
+            "TestUTC+14", TimeSpan.FromHours(14), "TestUTC+14", "TestUTC+14");
+
+        var converted = CertificateAudit.FromCertificateLocalTime(
+            new DateTime(2027, 1, 1, 1, 0, 0), zone);
+
+        Assert.Equal(TimeSpan.FromHours(14), converted.Offset);
+        Assert.Equal(
+            new DateTime(2026, 12, 31, 11, 0, 0, DateTimeKind.Utc), converted.UtcDateTime);
+    }
+
+    // ─── Weak algorithms beyond RSA ────────────────────────────
+
+    [Theory]
+    [InlineData("sha1ECDSA")]
+    [InlineData("sha1DSA")]
+    [InlineData("1.2.840.10045.4.1")] // ecdsa-with-SHA1
+    [InlineData("1.2.840.10040.4.3")] // dsaWithSha1
+    [InlineData("1.3.14.3.2.29")]     // sha1WithRSAEncryption (OIW)
+    public void IsWeakAlgorithm_NonRsaWeakAlgorithms_True(string algorithm)
+    {
+        Assert.True(CertificateAudit.IsWeakAlgorithm(algorithm));
+    }
+
+    [Theory]
+    [InlineData("sha256ECDSA")]
+    [InlineData("1.2.840.10045.4.3.2")] // ecdsa-with-SHA256
+    [InlineData("")]
+    [InlineData("   ")]
+    public void IsWeakAlgorithm_StrongOrEmpty_False(string algorithm)
+    {
+        Assert.False(CertificateAudit.IsWeakAlgorithm(algorithm));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_WeakOidBehindUnknownFriendlyName_CreatesWarning()
+    {
+        // Friendly names vary by platform; a weak OID must be caught
+        // even when the friendly name is not in the known set.
+        var cert = MakeValidCert(algorithm: "customFriendlyName");
+        cert.SignatureAlgorithmOid = "1.2.840.10045.4.1"; // ecdsa-with-SHA1
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Warning && f.Title.Contains("Weak signature algorithm"));
+    }
+
+    // ─── Boundary values ───────────────────────────────────────
+
+    [Theory]
+    [InlineData(7, Severity.Critical)]
+    [InlineData(8, Severity.Warning)]
+    [InlineData(30, Severity.Warning)]
+    public void AnalyzeCertificates_ExpiryBoundaries_SeverityAtThreshold(
+        int daysUntilExpiry, Severity expected)
+    {
+        var cert = MakeValidCert(daysUntilExpiry: daysUntilExpiry);
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == expected && f.Title.Contains($"expiring in {daysUntilExpiry} day(s)"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_ExpiringIn31Days_NoExpiryFinding()
+    {
+        var cert = MakeValidCert(daysUntilExpiry: 31);
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.DoesNotContain(result.Findings, f => f.Title.Contains("expiring in"));
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No expired"));
+    }
+
+    [Theory]
+    [InlineData(2047, true)]
+    [InlineData(2048, false)]
+    public void AnalyzeCertificates_RsaKeySizeBoundary(int keySize, bool expectWarning)
+    {
+        var cert = MakeValidCert(keySize: keySize);
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.Equal(expectWarning,
+            result.Findings.Any(f => f.Title.Contains("Weak RSA key")));
+    }
+
+    [Fact]
+    public void FormatSubject_Exactly60Chars_NotTruncated()
+    {
+        var cn = new string('A', 60);
+        Assert.Equal(cn, CertificateAudit.FormatSubject("CN=" + cn));
+    }
+
+    [Fact]
+    public void FormatSubject_61Chars_TruncatesTo60WithEllipsis()
+    {
+        var result = CertificateAudit.FormatSubject("CN=" + new string('A', 61));
+        Assert.Equal(new string('A', 57) + "...", result);
+    }
+
+    [Fact]
+    public void FormatSubject_WhitespaceOnly_NoSubject()
+    {
+        Assert.Equal("(no subject)", CertificateAudit.FormatSubject("   "));
+    }
+
+    [Fact]
+    public void FormatSubject_CommonNameWithPadding_Trimmed()
+    {
+        Assert.Equal("spaced.example.com",
+            CertificateAudit.FormatSubject("CN=  spaced.example.com  , O=Example Inc"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_SelfSignedInRootStore_NoSelfSignedWarning()
+    {
+        // Root CAs are self-signed by design; only Trusted Publishers
+        // self-signed certificates are flagged.
+        var cert = MakeValidCert(storeName: StoreName.Root, storeLabel: "Trusted Root CAs");
+        cert.IsSelfSigned = true;
+        cert.Issuer = cert.Subject;
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.DoesNotContain(result.Findings, f => f.Title.Contains("Self-signed certificate"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_MixedIssues_SummaryCountersExact()
+    {
+        var expired = MakeValidCert(subject: "CN=expired.example.com", daysUntilExpiry: -3, algorithm: "sha1RSA");
+        expired.IsExpired = true;
+        var expiring = MakeValidCert(subject: "CN=expiring.example.com", daysUntilExpiry: 10);
+        var weakAlgo = MakeValidCert(subject: "CN=weakalgo.example.com", algorithm: "sha1RSA");
+        var weakKey = MakeValidCert(subject: "CN=weakkey.example.com", keySize: 1024);
+        var notYetValid = MakeValidCert(subject: "CN=future.example.com");
+        notYetValid.IsNotYetValid = true;
+        var selfSigned = MakeValidCert(
+            subject: "CN=publisher.example.com",
+            storeName: StoreName.TrustedPublisher,
+            storeLabel: "Trusted Publishers");
+        selfSigned.IsSelfSigned = true;
+        var clean = MakeValidCert(subject: "CN=clean.example.com");
+
+        var certs = new List<CertificateInfo>
+        {
+            expired, expiring, weakAlgo, weakKey, notYetValid, selfSigned, clean,
+        };
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(certs, result);
+
+        var summary = result.Findings.First(f => f.Title.Contains("7 certificates scanned"));
+        Assert.Contains(
+            "Found: 1 expired, 1 expiring soon, 1 weak algorithms, 1 weak keys, " +
+            "1 not-yet-valid, 1 self-signed in trusted stores, " +
+            "0 skipped unreadable, 0 with unreadable keys.",
+            summary.Description);
     }
 }

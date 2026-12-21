@@ -37,10 +37,13 @@ public class CertificateAudit : IAuditModule
     /// </summary>
     public static readonly HashSet<string> WeakAlgorithms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "sha1RSA", "md5RSA", "md2RSA",
+        "sha1RSA", "md5RSA", "md2RSA", "sha1ECDSA", "sha1DSA",
         "1.2.840.113549.1.1.5",  // sha1WithRSAEncryption OID
         "1.2.840.113549.1.1.4",  // md5WithRSAEncryption OID
         "1.2.840.113549.1.1.2",  // md2WithRSAEncryption OID
+        "1.3.14.3.2.29",         // sha1WithRSAEncryption OID (OIW)
+        "1.2.840.10045.4.1",     // ecdsa-with-SHA1 OID
+        "1.2.840.10040.4.3",     // dsaWithSha1 OID
     };
 
     /// <summary>
@@ -241,9 +244,10 @@ public class CertificateAudit : IAuditModule
             Subject = cert.Subject,
             Issuer = cert.Issuer,
             Thumbprint = cert.Thumbprint,
-            NotBefore = new DateTimeOffset(cert.NotBefore, TimeSpan.Zero),
-            NotAfter = new DateTimeOffset(cert.NotAfter, TimeSpan.Zero),
+            NotBefore = FromCertificateLocalTime(cert.NotBefore, TimeZoneInfo.Local),
+            NotAfter = FromCertificateLocalTime(cert.NotAfter, TimeZoneInfo.Local),
             SignatureAlgorithm = cert.SignatureAlgorithm.FriendlyName ?? cert.SignatureAlgorithm.Value ?? "Unknown",
+            SignatureAlgorithmOid = cert.SignatureAlgorithm.Value ?? "",
             KeyAlgorithm = keyAlgorithm ?? "Unknown",
             KeySize = keySize,
             KeyUnreadable = keyUnreadable,
@@ -254,6 +258,21 @@ public class CertificateAudit : IAuditModule
             IsExpired = now.UtcDateTime > cert.NotAfter.ToUniversalTime(),
             IsNotYetValid = now.UtcDateTime < cert.NotBefore.ToUniversalTime(),
         };
+    }
+
+    /// <summary>
+    /// Converts a certificate validity time to a <see cref="DateTimeOffset"/>.
+    /// <see cref="X509Certificate2.NotBefore"/>/<see cref="X509Certificate2.NotAfter"/>
+    /// are local wall-clock times; labeling them with a zero offset shifts
+    /// the instant by the host's UTC offset, so displayed dates can be off
+    /// by a day outside UTC. The zone is a parameter so the conversion is
+    /// testable on UTC hosts (CI), where the mislabel is invisible;
+    /// production passes <see cref="TimeZoneInfo.Local"/>.
+    /// </summary>
+    internal static DateTimeOffset FromCertificateLocalTime(DateTime localTime, TimeZoneInfo zone)
+    {
+        var wallClock = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+        return new DateTimeOffset(wallClock, zone.GetUtcOffset(wallClock));
     }
 
     /// <summary>
@@ -343,8 +362,10 @@ public class CertificateAudit : IAuditModule
                     "Plan to renew or replace this certificate before it expires."));
             }
 
-            // 3. Weak signature algorithm
-            if (IsWeakAlgorithm(cert.SignatureAlgorithm))
+            // 3. Weak signature algorithm. Both the friendly name and the
+            // OID are checked: friendly names vary by platform, and an
+            // unrecognized friendly name must not hide a weak OID.
+            if (IsWeakAlgorithm(cert.SignatureAlgorithm) || IsWeakAlgorithm(cert.SignatureAlgorithmOid))
             {
                 weakAlgo++;
                 result.Findings.Add(Finding.Warning(
@@ -458,7 +479,7 @@ public class CertificateAudit : IAuditModule
     /// </summary>
     public static bool IsWeakAlgorithm(string algorithm)
     {
-        return WeakAlgorithms.Contains(algorithm);
+        return !string.IsNullOrWhiteSpace(algorithm) && WeakAlgorithms.Contains(algorithm);
     }
 
     /// <summary>
@@ -495,6 +516,13 @@ public class CertificateAudit : IAuditModule
         public DateTimeOffset NotBefore { get; set; }
         public DateTimeOffset NotAfter { get; set; }
         public string SignatureAlgorithm { get; set; } = "";
+
+        /// <summary>
+        /// OID of the signature algorithm, checked alongside the friendly
+        /// name so a platform-specific friendly name cannot hide a weak
+        /// algorithm. Empty when the OID could not be read.
+        /// </summary>
+        public string SignatureAlgorithmOid { get; set; } = "";
         public string? KeyAlgorithm { get; set; }
         public int? KeySize { get; set; }
 

@@ -6,10 +6,10 @@ using WinSentinel.Core.Models;
 namespace WinSentinel.Core.Audits;
 
 /// <summary>
-/// Audits the Windows certificate store for security issues including
-/// expired certificates, soon-to-expire certificates, weak signature
-/// algorithms, untrusted root CAs, and self-signed certificates in
-/// trusted stores.
+/// Audits the Windows certificate stores for security issues including
+/// expired certificates, soon-to-expire certificates, not-yet-valid
+/// certificates, weak signature algorithms, weak RSA keys, and
+/// self-signed certificates in the Trusted Publishers stores.
 /// </summary>
 public class CertificateAudit : IAuditModule
 {
@@ -58,6 +58,7 @@ public class CertificateAudit : IAuditModule
             (StoreName.Root, StoreLocation.LocalMachine, "Trusted Root CAs (Local Machine)"),
             (StoreName.CertificateAuthority, StoreLocation.CurrentUser, "Intermediate CAs (Current User)"),
             (StoreName.CertificateAuthority, StoreLocation.LocalMachine, "Intermediate CAs (Local Machine)"),
+            (StoreName.TrustedPublisher, StoreLocation.CurrentUser, "Trusted Publishers (Current User)"),
             (StoreName.TrustedPublisher, StoreLocation.LocalMachine, "Trusted Publishers (Local Machine)"),
         };
 
@@ -148,7 +149,7 @@ public class CertificateAudit : IAuditModule
             {
                 try
                 {
-                    outcome.Certificates.Add(ExtractCertInfo(cert, label, storeName));
+                    outcome.Certificates.Add(ExtractCertInfo(cert, label, storeName, location));
                 }
                 catch
                 {
@@ -193,15 +194,23 @@ public class CertificateAudit : IAuditModule
     /// </summary>
     public CertificateInfo ExtractCertInfo(X509Certificate2 cert, string storeLabel, StoreName storeName)
     {
+        return ExtractCertInfo(cert, storeLabel, storeName, null);
+    }
+
+    internal CertificateInfo ExtractCertInfo(
+        X509Certificate2 cert, string storeLabel, StoreName storeName, StoreLocation? storeLocation)
+    {
         var now = DateTimeOffset.UtcNow;
         int? keySize = null;
         string? keyAlgorithm = null;
+        string keyAlgorithmOid = "";
         bool keyUnreadable = false;
 
         try
         {
             var pubKey = cert.PublicKey;
             keyAlgorithm = pubKey.Oid.FriendlyName ?? pubKey.Oid.Value;
+            keyAlgorithmOid = pubKey.Oid.Value ?? "";
 
             using var rsa = cert.GetRSAPublicKey();
             if (rsa is not null)
@@ -249,11 +258,13 @@ public class CertificateAudit : IAuditModule
             SignatureAlgorithm = cert.SignatureAlgorithm.FriendlyName ?? cert.SignatureAlgorithm.Value ?? "Unknown",
             SignatureAlgorithmOid = cert.SignatureAlgorithm.Value ?? "",
             KeyAlgorithm = keyAlgorithm ?? "Unknown",
+            KeyAlgorithmOid = keyAlgorithmOid,
             KeySize = keySize,
             KeyUnreadable = keyUnreadable,
             IsSelfSigned = cert.Subject == cert.Issuer,
             StoreLabel = storeLabel,
             StoreName = storeName,
+            StoreLocation = storeLocation,
             DaysUntilExpiry = (int)(cert.NotAfter.ToUniversalTime() - now.UtcDateTime).TotalDays,
             IsExpired = now.UtcDateTime > cert.NotAfter.ToUniversalTime(),
             IsNotYetValid = now.UtcDateTime < cert.NotBefore.ToUniversalTime(),
@@ -301,12 +312,15 @@ public class CertificateAudit : IAuditModule
     {
         int expired = 0, expiringSoon = 0, weakAlgo = 0, weakKey = 0;
         int selfSignedInTrust = 0, totalScanned = 0, notYetValid = 0, keyUnreadable = 0;
+        int algorithmUnreadable = 0;
 
         foreach (var cert in certs)
         {
             totalScanned++;
             if (cert.KeyUnreadable)
                 keyUnreadable++;
+            if (cert.SignatureAlgorithm == "Unknown" && string.IsNullOrEmpty(cert.SignatureAlgorithmOid))
+                algorithmUnreadable++;
 
             // 1. Expired certificates
             if (cert.IsExpired)
@@ -318,7 +332,7 @@ public class CertificateAudit : IAuditModule
                     $"(expired {cert.NotAfter:yyyy-MM-dd}). Thumbprint: {cert.Thumbprint}.",
                     Category,
                     "Remove the expired certificate from the store or renew it.",
-                    $"certutil -delstore \"{cert.StoreName}\" \"{cert.Thumbprint}\""));
+                    BuildDeleteCommand(cert)));
                 continue; // Don't double-flag expired certs for other issues
             }
 
@@ -368,16 +382,22 @@ public class CertificateAudit : IAuditModule
             if (IsWeakAlgorithm(cert.SignatureAlgorithm) || IsWeakAlgorithm(cert.SignatureAlgorithmOid))
             {
                 weakAlgo++;
+                var algorithmDisplay = string.IsNullOrEmpty(cert.SignatureAlgorithmOid)
+                    || cert.SignatureAlgorithmOid == cert.SignatureAlgorithm
+                    ? cert.SignatureAlgorithm
+                    : $"{cert.SignatureAlgorithm} ({cert.SignatureAlgorithmOid})";
                 result.Findings.Add(Finding.Warning(
                     $"Weak signature algorithm: {FormatSubject(cert.Subject)}",
-                    $"Certificate in '{cert.StoreLabel}' uses {cert.SignatureAlgorithm} which is " +
+                    $"Certificate in '{cert.StoreLabel}' uses {algorithmDisplay} which is " +
                     $"considered cryptographically weak. Thumbprint: {cert.Thumbprint}.",
                     Category,
                     "Replace with a certificate using SHA-256 or stronger signature algorithm."));
             }
 
-            // 4. Small RSA key size
-            if (cert.KeyAlgorithm?.Contains("RSA", StringComparison.OrdinalIgnoreCase) == true
+            // 4. Small RSA key size. RSA-ness is decided by OID as well as
+            // the friendly name: when the friendly name is unavailable the
+            // stored name is the OID itself, which does not contain "RSA".
+            if (IsRsaKey(cert)
                 && cert.KeySize.HasValue && cert.KeySize.Value < MinimumRsaKeySize)
             {
                 weakKey++;
@@ -445,7 +465,24 @@ public class CertificateAudit : IAuditModule
                 Category));
         }
 
-        if (scanComplete && expired == 0 && expiringSoon == 0)
+        if (algorithmUnreadable > 0)
+        {
+            result.Findings.Add(Finding.Info(
+                $"Signature algorithm could not be read for {algorithmUnreadable} certificate(s)",
+                $"The signature algorithm of {algorithmUnreadable} certificate(s) could not be " +
+                $"read, so the weak-algorithm check was skipped for them. Unknown is not " +
+                $"treated as acceptable.",
+                Category));
+        }
+
+        // Expired and not-yet-valid certificates skip the weak-algorithm
+        // and weak-key checks (continue above), so their presence also
+        // withholds the weak-crypto Pass: "all scanned certificates use
+        // acceptable algorithms" would be false for an expired SHA-1
+        // certificate that was never weak-checked. A scan that saw zero
+        // certificates earns no Pass either — the summary Info reports
+        // the zero count instead of a vacuous all-clear.
+        if (scanComplete && totalScanned > 0 && expired == 0 && expiringSoon == 0 && notYetValid == 0)
         {
             result.Findings.Add(Finding.Pass(
                 "No expired or expiring certificates",
@@ -453,7 +490,9 @@ public class CertificateAudit : IAuditModule
                 Category));
         }
 
-        if (scanComplete && weakAlgo == 0 && weakKey == 0 && keyUnreadable == 0)
+        if (scanComplete && totalScanned > 0 && weakAlgo == 0 && weakKey == 0
+            && keyUnreadable == 0 && algorithmUnreadable == 0
+            && expired == 0 && notYetValid == 0)
         {
             result.Findings.Add(Finding.Pass(
                 "No weak cryptographic algorithms detected",
@@ -500,6 +539,33 @@ public class CertificateAudit : IAuditModule
         return Truncate(cn.Trim(), 60);
     }
 
+    /// <summary>
+    /// True when the certificate's public key is RSA, decided by the key
+    /// algorithm OID (rsaEncryption) as well as the friendly name, so a
+    /// missing friendly name cannot exempt a small RSA key from the
+    /// weak-key check.
+    /// </summary>
+    internal static bool IsRsaKey(CertificateInfo cert)
+    {
+        return cert.KeyAlgorithmOid == "1.2.840.113549.1.1.1"
+            || cert.KeyAlgorithm?.Contains("RSA", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    /// <summary>
+    /// Builds the certutil command that deletes this certificate from the
+    /// store it was actually found in: CurrentUser stores need -user
+    /// (certutil defaults to the machine store), and certutil names the
+    /// intermediate store "CA", not the enum name CertificateAuthority.
+    /// </summary>
+    internal static string BuildDeleteCommand(CertificateInfo cert)
+    {
+        var store = cert.StoreName == StoreName.CertificateAuthority
+            ? "CA"
+            : cert.StoreName.ToString();
+        var userFlag = cert.StoreLocation == StoreLocation.CurrentUser ? "-user " : "";
+        return $"certutil {userFlag}-delstore \"{store}\" \"{cert.Thumbprint}\"";
+    }
+
     private static string Truncate(string value, int maxLength)
     {
         return value.Length <= maxLength ? value : value[..(maxLength - 3)] + "...";
@@ -524,6 +590,13 @@ public class CertificateAudit : IAuditModule
         /// </summary>
         public string SignatureAlgorithmOid { get; set; } = "";
         public string? KeyAlgorithm { get; set; }
+
+        /// <summary>
+        /// OID of the public-key algorithm (rsaEncryption is
+        /// 1.2.840.113549.1.1.1), so RSA-ness does not depend on a
+        /// platform friendly name. Empty when it could not be read.
+        /// </summary>
+        public string KeyAlgorithmOid { get; set; } = "";
         public int? KeySize { get; set; }
 
         /// <summary>
@@ -536,6 +609,14 @@ public class CertificateAudit : IAuditModule
         public bool IsSelfSigned { get; set; }
         public string StoreLabel { get; set; } = "";
         public StoreName StoreName { get; set; }
+
+        /// <summary>
+        /// Store location the certificate was found in, when known.
+        /// Remediation commands need it: certutil defaults to the
+        /// machine store, so a CurrentUser certificate's delete command
+        /// must carry -user or it targets the wrong store.
+        /// </summary>
+        public StoreLocation? StoreLocation { get; set; }
         public int DaysUntilExpiry { get; set; }
         public bool IsExpired { get; set; }
         public bool IsNotYetValid { get; set; }

@@ -21,7 +21,8 @@ public class CertificateAuditTests
         string algorithm = "sha256RSA",
         int keySize = 2048,
         string storeLabel = "Personal (Current User)",
-        StoreName storeName = StoreName.My)
+        StoreName storeName = StoreName.My,
+        StoreLocation storeLocation = StoreLocation.CurrentUser)
     {
         return new CertificateInfo
         {
@@ -36,6 +37,7 @@ public class CertificateAuditTests
             IsSelfSigned = false,
             StoreLabel = storeLabel,
             StoreName = storeName,
+            StoreLocation = storeLocation,
             DaysUntilExpiry = daysUntilExpiry,
             IsExpired = daysUntilExpiry < 0,
         };
@@ -255,7 +257,7 @@ public class CertificateAuditTests
     }
 
     [Fact]
-    public void AnalyzeCertificates_EmptyList_ProducesPassAndZeroCountSummary()
+    public void AnalyzeCertificates_EmptyList_ZeroCountSummaryAndNoVacuousPass()
     {
         var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
 
@@ -263,6 +265,8 @@ public class CertificateAuditTests
 
         Assert.Contains(result.Findings, f =>
             f.Severity == Severity.Info && f.Title.Contains("0 certificates scanned"));
+        // Zero certificates seen earns no all-clear Pass.
+        Assert.DoesNotContain(result.Findings, f => f.Severity == Severity.Pass);
     }
 
     // ─── FormatSubject ─────────────────────────────────────────
@@ -632,6 +636,7 @@ public class CertificateAuditTests
         Assert.Equal(StoreName.My, info.StoreName);
         Assert.Equal(2048, info.KeySize);
         Assert.Contains("RSA", info.KeyAlgorithm);
+        Assert.Equal("1.2.840.113549.1.1.1", info.KeyAlgorithmOid); // rsaEncryption
         Assert.False(info.KeyUnreadable);
         Assert.Equal("1.2.840.113549.1.1.11", info.SignatureAlgorithmOid); // sha256WithRSAEncryption
         Assert.False(CertificateAudit.IsWeakAlgorithm(info.SignatureAlgorithm));
@@ -945,5 +950,155 @@ public class CertificateAuditTests
             "1 not-yet-valid, 1 self-signed in trusted stores, " +
             "0 skipped unreadable, 0 with unreadable keys.",
             summary.Description);
+    }
+
+    // ─── Pass honesty vs skipped checks ────────────────────────
+    // Expired / not-yet-valid certificates skip the weak checks, so
+    // they must also withhold the all-clear Pass findings.
+
+    [Fact]
+    public void AnalyzeCertificates_LoneExpiredWeakCert_NoWeakCryptoPass()
+    {
+        var cert = MakeValidCert(daysUntilExpiry: -10, algorithm: "sha1RSA");
+        cert.IsExpired = true;
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.DoesNotContain(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No weak cryptographic"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_NotYetValidCert_NoExpiryPass()
+    {
+        var cert = MakeValidCert();
+        cert.IsNotYetValid = true;
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.DoesNotContain(result.Findings, f => f.Severity == Severity.Pass);
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_UnknownSignatureAlgorithm_InfoAndNoWeakCryptoPass()
+    {
+        var cert = MakeValidCert(algorithm: "Unknown");
+        cert.SignatureAlgorithmOid = "";
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Info && f.Title.Contains("Signature algorithm could not be read for 1"));
+        Assert.DoesNotContain(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No weak cryptographic"));
+        // Expiry was still checked, so the expiry Pass stands.
+        Assert.Contains(result.Findings, f =>
+            f.Severity == Severity.Pass && f.Title.Contains("No expired"));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_WeakOidWarning_DescriptionNamesOid()
+    {
+        var cert = MakeValidCert(algorithm: "customFriendlyName");
+        cert.SignatureAlgorithmOid = "1.2.840.10045.4.1";
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        var finding = result.Findings.First(f => f.Title.Contains("Weak signature algorithm"));
+        Assert.Contains("1.2.840.10045.4.1", finding.Description);
+    }
+
+    // ─── Weak-key gate by OID ──────────────────────────────────
+
+    [Fact]
+    public void AnalyzeCertificates_RsaOidWithoutFriendlyName_SmallKeyStillFlagged()
+    {
+        // When the friendly name is unavailable the stored key algorithm
+        // is the OID itself, which does not contain "RSA".
+        var cert = MakeValidCert(keySize: 1024);
+        cert.KeyAlgorithm = "1.2.840.113549.1.1.1";
+        cert.KeyAlgorithmOid = "1.2.840.113549.1.1.1";
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        Assert.Contains(result.Findings, f => f.Title.Contains("Weak RSA key (1024 bits)"));
+    }
+
+    // ─── Delete command targets the right store ───────────────
+
+    [Fact]
+    public void BuildDeleteCommand_CurrentUserPersonal_IncludesUserFlag()
+    {
+        var cert = MakeValidCert();
+        cert.Thumbprint = "ABC123";
+
+        Assert.Equal(
+            "certutil -user -delstore \"My\" \"ABC123\"",
+            CertificateAudit.BuildDeleteCommand(cert));
+    }
+
+    [Fact]
+    public void BuildDeleteCommand_LocalMachineIntermediate_UsesCaStoreName()
+    {
+        var cert = MakeValidCert(
+            storeName: StoreName.CertificateAuthority,
+            storeLocation: StoreLocation.LocalMachine);
+        cert.Thumbprint = "ABC123";
+
+        Assert.Equal(
+            "certutil -delstore \"CA\" \"ABC123\"",
+            CertificateAudit.BuildDeleteCommand(cert));
+    }
+
+    [Fact]
+    public void AnalyzeCertificates_ExpiredCurrentUserCert_FixCommandHasUserFlag()
+    {
+        var cert = MakeValidCert(daysUntilExpiry: -5);
+        cert.IsExpired = true;
+        var result = new AuditResult { ModuleName = "Certificate Audit", Category = "Certificates" };
+
+        _audit.AnalyzeCertificates(new List<CertificateInfo> { cert }, result);
+
+        var finding = result.Findings.First(f => f.Title.Contains("Expired certificate"));
+        Assert.Contains("-user -delstore \"My\"", finding.FixCommand);
+    }
+
+    // ─── Default store coverage ────────────────────────────────
+
+    [Fact]
+    public void DefaultStoresToScan_CoversBothTrustedPublisherLocations()
+    {
+        // The CurrentUser Trusted Publishers store is the one a
+        // non-admin user (or malware running as them) can poison;
+        // it must be scanned, not just the machine store.
+        var stores = new CertificateAudit().StoresToScan;
+
+        Assert.Equal(8, stores.Count);
+        Assert.Contains(stores, s =>
+            s.Store == StoreName.TrustedPublisher && s.Location == StoreLocation.CurrentUser);
+        Assert.Contains(stores, s =>
+            s.Store == StoreName.TrustedPublisher && s.Location == StoreLocation.LocalMachine);
+        Assert.Equal(stores.Count, stores.Select(s => s.Label).Distinct().Count());
+    }
+
+    // ─── Conversion under a DST-observing zone ─────────────────
+
+    [Fact]
+    public void FromCertificateLocalTime_DstZone_WinterAndSummerOffsetsDiffer()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+
+        var winter = CertificateAudit.FromCertificateLocalTime(
+            new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Local), zone);
+        var summer = CertificateAudit.FromCertificateLocalTime(
+            new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Local), zone);
+
+        Assert.Equal(TimeSpan.FromHours(-5), winter.Offset);
+        Assert.Equal(TimeSpan.FromHours(-4), summer.Offset);
     }
 }

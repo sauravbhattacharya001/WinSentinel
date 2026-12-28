@@ -14,6 +14,12 @@ public class StartupManagerTests
 {
     private const string TestExePath = @"C:\NonExistent\WinSentinel.exe";
     private const string ExpectedCommand = "\"C:\\NonExistent\\WinSentinel.exe\" --minimized";
+    private const string SpacedExePath = @"C:\Program Files\WinSentinel\WinSentinel.exe";
+
+    // The fake executable does not exist on disk; existence is its own
+    // seam so these tests never depend on the host filesystem.
+    private static bool AlwaysExists(string _) => true;
+    private static bool NeverExists(string _) => false;
 
     /// <summary>
     /// In-memory Run key store with scriptable transient failures:
@@ -110,16 +116,16 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore();
 
-        var registered = StartupManager.Register(TestExePath, store, retryDelayMs: 0);
+        var registered = StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists);
         Assert.True(registered);
         Assert.True(store.LastOpenWritable);
         Assert.Equal(ExpectedCommand, store.Values["WinSentinel"]);
-        Assert.True(StartupManager.IsRegistered(store));
+        Assert.True(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
         Assert.False(store.LastOpenWritable);
 
         var unregistered = StartupManager.Unregister(store, retryDelayMs: 0);
         Assert.True(unregistered);
-        Assert.False(StartupManager.IsRegistered(store));
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
         Assert.Empty(store.Values);
     }
 
@@ -128,11 +134,11 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore();
 
-        Assert.True(StartupManager.SetStartup(true, TestExePath, store, retryDelayMs: 0));
-        Assert.True(StartupManager.IsRegistered(store));
+        Assert.True(StartupManager.SetStartup(true, TestExePath, store, retryDelayMs: 0, AlwaysExists));
+        Assert.True(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
 
-        Assert.True(StartupManager.SetStartup(false, null, store, retryDelayMs: 0));
-        Assert.False(StartupManager.IsRegistered(store));
+        Assert.True(StartupManager.SetStartup(false, null, store, retryDelayMs: 0, AlwaysExists));
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
     }
 
     [Fact]
@@ -149,7 +155,7 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore();
 
-        Assert.False(StartupManager.Register(string.Empty, store, retryDelayMs: 0));
+        Assert.False(StartupManager.Register(string.Empty, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(0, store.OpenCount);
     }
 
@@ -158,7 +164,7 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore { NullOpensRemaining = 2 };
 
-        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(3, store.OpenCount);
         Assert.Equal(ExpectedCommand, store.Values["WinSentinel"]);
     }
@@ -168,7 +174,7 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore { NullOpensRemaining = int.MaxValue };
 
-        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(3, store.OpenCount);
         Assert.Empty(store.Values);
     }
@@ -178,7 +184,7 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore { IoFailuresRemaining = 2 };
 
-        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(3, store.OpenCount);
     }
 
@@ -202,7 +208,7 @@ public class StartupManagerTests
             OpenException = new UnauthorizedAccessException("denied"),
         };
 
-        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(1, store.OpenCount);
     }
 
@@ -213,7 +219,7 @@ public class StartupManagerTests
         // from what was written is not a successful registration.
         var store = new FakeRunKeyStore { CorruptWrites = true };
 
-        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(1, store.OpenCount);
     }
 
@@ -222,7 +228,7 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore { SetIoFailuresRemaining = 1 };
 
-        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(2, store.OpenCount);
         Assert.Equal(ExpectedCommand, store.Values["WinSentinel"]);
     }
@@ -235,7 +241,7 @@ public class StartupManagerTests
             SetException = new UnauthorizedAccessException("denied"),
         };
 
-        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0));
+        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
         Assert.Equal(1, store.OpenCount);
         Assert.Empty(store.Values);
     }
@@ -255,7 +261,7 @@ public class StartupManagerTests
     {
         var store = new FakeRunKeyStore { NullOpensRemaining = 1 };
 
-        Assert.False(StartupManager.IsRegistered(store));
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
         Assert.False(store.LastOpenWritable);
     }
 
@@ -267,7 +273,7 @@ public class StartupManagerTests
             OpenException = new UnauthorizedAccessException("denied"),
         };
 
-        Assert.False(StartupManager.IsRegistered(store));
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
     }
 
     [Theory]
@@ -299,14 +305,240 @@ public class StartupManagerTests
         var store = new FakeRunKeyStore();
         store.Values["WinSentinel"] = ExpectedCommand;
 
-        var applied = StartupManager.SetStartup(true, string.Empty, store, retryDelayMs: 0);
+        var applied = StartupManager.SetStartup(true, string.Empty, store, retryDelayMs: 0, AlwaysExists);
         Assert.False(applied);
         Assert.Equal(0, store.OpenCount);
 
         var outcome = StartupManager.ResolveStartupToggle(
-            true, applied, StartupManager.IsRegistered(store));
+            true, applied, StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
         Assert.False(outcome.Succeeded);
         Assert.True(outcome.IsRegistered);
         Assert.Equal(ExpectedCommand, store.Values["WinSentinel"]);
+    }
+
+    // --- IsRegistered reads the value, not just its existence. A stale
+    // path, garbage, or a command for something else must not read as
+    // "registered" while nothing (or the wrong thing) launches at logon.
+
+    [Theory]
+    // The command Register writes, and equivalent spellings of it.
+    [InlineData(TestExePath, ExpectedCommand, true)]
+    [InlineData(TestExePath, "\"c:\\nonexistent\\winsentinel.exe\" --MINIMIZED", true)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe\"", true)]
+    [InlineData(TestExePath, "C:\\NonExistent\\WinSentinel.exe --minimized", true)]
+    [InlineData(TestExePath, "C:\\NonExistent\\WinSentinel.exe", true)]
+    [InlineData(TestExePath, "  \"C:\\NonExistent\\WinSentinel.exe\"   --minimized  ", true)]
+    [InlineData(TestExePath, "\"C:/NonExistent/WinSentinel.exe\" --minimized", true)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\.\\WinSentinel.exe\" --minimized", true)]
+    [InlineData(SpacedExePath, "C:\\Program Files\\WinSentinel\\WinSentinel.exe --minimized", true)]
+    [InlineData(SpacedExePath, "\"C:\\Program Files\\WinSentinel\\WinSentinel.exe\" --minimized", true)]
+    // Present but not a registration of this executable.
+    [InlineData(TestExePath, null, false)]
+    [InlineData(TestExePath, "", false)]
+    [InlineData(TestExePath, "   ", false)]
+    [InlineData(TestExePath, "not a command", false)]
+    [InlineData(TestExePath, "\"C:\\OldInstall\\WinSentinel.exe\" --minimized", false)]
+    [InlineData(TestExePath, "\"C:\\Windows\\System32\\notepad.exe\" --minimized", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe\" --minimized --extra", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe\" --uninstall", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe\" \"--minimized\"", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe --minimized", false)]
+    [InlineData(TestExePath, "\"\" --minimized", false)]
+    [InlineData(TestExePath, "\" C:\\NonExistent\\WinSentinel.exe\" --minimized", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe \" --minimized", false)]
+    [InlineData(TestExePath, "\"%LOCALAPPDATA%\\WinSentinel\\WinSentinel.exe\" --minimized", false)]
+    [InlineData(TestExePath, "\"WinSentinel.exe\" --minimized", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.dll\" --minimized", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe.evil\" --minimized", false)]
+    [InlineData(TestExePath, "\"C:\\NonExistent\\WinSentinel.exe:stream\" --minimized", false)]
+    [InlineData(TestExePath, "C:\\NonExistent\\WinSentinel.exe.evil --minimized", false)]
+    [InlineData(SpacedExePath, "C:\\Program Files\\WinSentinel\\WinSentinel.exe --uninstall", false)]
+    public void IsRegistered_RunValueContent(string expectedPath, string? value, bool expected)
+    {
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = value;
+
+        Assert.Equal(expected, StartupManager.IsRegistered(expectedPath, store, AlwaysExists));
+    }
+
+    public static IEnumerable<object[]> NonStringRunValues()
+    {
+        yield return new object[] { 1 };
+        yield return new object[] { new byte[] { 1, 2, 3 } };
+        yield return new object[] { new[] { ExpectedCommand } };
+    }
+
+    [Theory]
+    [MemberData(nameof(NonStringRunValues))]
+    public void IsRegistered_NonStringValue_IsFalse(object value)
+    {
+        // A DWORD / binary / multi-string under the Run name launches
+        // nothing, however plausible its content looks.
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = value;
+
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
+    }
+
+    [Fact]
+    public void IsRegistered_ExpectedFileMissing_IsFalseWithoutOpeningStore()
+    {
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = ExpectedCommand;
+
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, NeverExists));
+        Assert.Equal(0, store.OpenCount);
+    }
+
+    [Theory]
+    [InlineData("   ")]
+    [InlineData("WinSentinel.exe")]
+    [InlineData("C:\\NonExistent\\WinSentinel.dll")]
+    public void IsRegistered_InvalidExpectedPath_IsFalseWithoutOpeningStore(string exePath)
+    {
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = ExpectedCommand;
+
+        Assert.False(StartupManager.IsRegistered(exePath, store, AlwaysExists));
+        Assert.Equal(0, store.OpenCount);
+    }
+
+    [Fact]
+    public void IsRegistered_ExistenceCheckThrows_IsFalse()
+    {
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = ExpectedCommand;
+
+        Assert.False(StartupManager.IsRegistered(
+            TestExePath, store, _ => throw new IOException("share unreachable")));
+        Assert.Equal(0, store.OpenCount);
+    }
+
+    [Fact]
+    public void StaleEntry_ReadsNotRegistered_AndRegisterRepairsIt()
+    {
+        // The install moved: the entry still points at the old folder.
+        // The toggle must show off, and toggling on must overwrite the
+        // stale command with the current executable.
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = "\"C:\\OldInstall\\WinSentinel.exe\" --minimized";
+
+        Assert.False(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
+        Assert.True(StartupManager.Register(TestExePath, store, retryDelayMs: 0, AlwaysExists));
+        Assert.Equal(ExpectedCommand, store.Values["WinSentinel"]);
+        Assert.True(StartupManager.IsRegistered(TestExePath, store, AlwaysExists));
+    }
+
+    [Fact]
+    public void Unregister_RemovesGarbageValue()
+    {
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = "garbage";
+
+        Assert.True(StartupManager.Unregister(store, retryDelayMs: 0));
+        Assert.Empty(store.Values);
+    }
+
+    // --- Register validates the path before writing anything.
+
+    [Theory]
+    [InlineData("   ")]
+    [InlineData("WinSentinel.exe")]
+    [InlineData("C:WinSentinel.exe")]
+    [InlineData("\\WinSentinel.exe")]
+    [InlineData("C:\\NonExistent\\WinSentinel.dll")]
+    [InlineData("C:\\Non\"Existent\\WinSentinel.exe")]
+    [InlineData("C:\\Non<Existent\\WinSentinel.exe")]
+    [InlineData("C:\\Non>Existent\\WinSentinel.exe")]
+    [InlineData("C:\\Non|Existent\\WinSentinel.exe")]
+    [InlineData("C:\\Non*Existent\\WinSentinel.exe")]
+    [InlineData("C:\\Non?Existent\\WinSentinel.exe")]
+    [InlineData("C:\\Non:Existent\\WinSentinel.exe")]
+    [InlineData("C:\\%TEMP%\\WinSentinel.exe")]
+    [InlineData("\\\\?\\C:\\NonExistent\\WinSentinel.exe")]
+    [InlineData("\\\\.\\C:\\NonExistent\\WinSentinel.exe")]
+    [InlineData("C:\\NonExistent\\Win\u0001Sentinel.exe")]
+    public void Register_InvalidExePath_FailsWithoutOpeningStore(string exePath)
+    {
+        var store = new FakeRunKeyStore();
+
+        Assert.False(StartupManager.Register(exePath, store, retryDelayMs: 0, AlwaysExists));
+        Assert.Equal(0, store.OpenCount);
+        Assert.Empty(store.Values);
+    }
+
+    [Fact]
+    public void Register_FileMissing_FailsWithoutOpeningStore()
+    {
+        var store = new FakeRunKeyStore();
+
+        Assert.False(StartupManager.Register(TestExePath, store, retryDelayMs: 0, NeverExists));
+        Assert.Equal(0, store.OpenCount);
+        Assert.Empty(store.Values);
+    }
+
+    [Fact]
+    public void Register_ExistenceCheckThrows_FailsWithoutOpeningStore()
+    {
+        var store = new FakeRunKeyStore();
+
+        Assert.False(StartupManager.Register(
+            TestExePath, store, retryDelayMs: 0,
+            _ => throw new UnauthorizedAccessException("denied")));
+        Assert.Equal(0, store.OpenCount);
+        Assert.Empty(store.Values);
+    }
+
+    [Fact]
+    public void Register_NonCanonicalPath_WritesCanonicalCommand()
+    {
+        var store = new FakeRunKeyStore();
+        string? checkedPath = null;
+
+        var registered = StartupManager.Register(
+            "C:/NonExistent/./WinSentinel.exe", store, retryDelayMs: 0,
+            path => { checkedPath = path; return true; });
+
+        Assert.True(registered);
+        Assert.Equal(TestExePath, checkedPath);
+        Assert.Equal(ExpectedCommand, store.Values["WinSentinel"]);
+    }
+
+    [Theory]
+    [InlineData("  C:\\NonExistent\\WinSentinel.exe  ", TestExePath)]
+    [InlineData("C:/NonExistent/./WinSentinel.exe", TestExePath)]
+    [InlineData("C:\\NonExistent\\Sub\\..\\WinSentinel.exe", TestExePath)]
+    [InlineData("\\\\server\\share\\WinSentinel.exe", "\\\\server\\share\\WinSentinel.exe")]
+    [InlineData("C:\\100%\\WinSentinel.exe", "C:\\100%\\WinSentinel.exe")]
+    [InlineData("C:\\%%\\WinSentinel.exe", "C:\\%%\\WinSentinel.exe")]
+    [InlineData("C:\\WinSentinel.EXE", "C:\\WinSentinel.EXE")]
+    public void TryNormalizeExePath_Canonicalizes(string exePath, string expected)
+    {
+        Assert.True(StartupManager.TryNormalizeExePath(exePath, out var normalized));
+        Assert.Equal(expected, normalized);
+    }
+
+    [Fact]
+    public void SetStartup_DisableIgnoresInvalidPathAndMissingFile()
+    {
+        // Removing the entry must work even when the executable it
+        // points at is gone or the supplied path is nonsense.
+        var store = new FakeRunKeyStore();
+        store.Values["WinSentinel"] = ExpectedCommand;
+
+        Assert.True(StartupManager.SetStartup(
+            false, "   ", store, retryDelayMs: 0, NeverExists));
+        Assert.Empty(store.Values);
+    }
+
+    [Fact]
+    public void PublicOverloads_InvalidOrMissingPath_FailWithoutTouchingRegistry()
+    {
+        // Validation happens before any registry access, so these are
+        // safe to call against the real store.
+        Assert.False(StartupManager.IsRegistered("   "));
+        Assert.False(StartupManager.IsRegistered(TestExePath));
+        Assert.False(StartupManager.Register("   "));
+        Assert.False(StartupManager.SetStartup(true, "   "));
     }
 }
